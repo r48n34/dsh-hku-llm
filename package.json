@@ -1,6 +1,6 @@
 {
   "name": "dsh-hku-llm",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "type": "module",
   "description": "HKU GenAI Developer Portal model routes for DeepSeek Harness: api-key authentication, OpenAI Responses and Chat Completions, Gemini Chat Completions, an editable model catalogue and a rotating key pool.",
   "license": "MIT",
@@ -45,8 +45,8 @@
     "icon.svg",
     "LICENSE",
     "README.md",
-    "README.zh-CN.md",
-    "README.zh-TW.md",
+    "README-zh-CN.md",
+    "README-zh-TW.md",
     "DEVELOPMENT.md",
     "docs/**/*.svg"
   ],
@@ -54,7 +54,10 @@
     "stubs": "node scripts/link-stubs.mjs",
     "unlink": "node scripts/link-stubs.mjs --unlink",
     "defaults": "node scripts/sync-client-defaults.mjs",
-    "check": "node scripts/link-stubs.mjs --quiet && node scripts/sync-client-defaults.mjs --check && node scripts/plugin-check.mjs && node scripts/check-errors.mjs && node scripts/client-check.mjs && node scripts/check-pool.mjs && node scripts/check-gemini.mjs",
+    "pretest": "node scripts/link-stubs.mjs --quiet",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "node scripts/link-stubs.mjs --quiet && node scripts/sync-client-defaults.mjs --check && vitest run",
     "smoke": "node scripts/smoke.mjs",
     "prepublishOnly": "npm run check"
   },
@@ -86,5 +89,8 @@
         "@deepseek-ai/dsh-api-remotes"
       ]
     }
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

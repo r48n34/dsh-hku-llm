@@ -1,4 +1,4 @@
-**語言：** [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文**
+**語言：** [English](README.md) · [简体中文](README-zh-CN.md) · **繁體中文**
 
 # dsh-hku-llm
 
@@ -7,7 +7,7 @@
 </div>
 
 <div align="center">
-  <img src="https://img.shields.io/badge/version-1.6.0-0f7a6a?style=flat-square" alt="版本 1.6.0">
+  <a href="https://www.npmjs.com/package/dsh-hku-llm"><img src="https://img.shields.io/npm/v/dsh-hku-llm?style=flat-square&color=cb3837" alt="npm 上的 dsh-hku-llm"></a>
   <img src="https://img.shields.io/badge/models-25%20in%203%20routes-0d2b4b?style=flat-square" alt="3 個路由共 25 個模型">
   <img src="https://img.shields.io/badge/DeepSeek%20Harness-%E2%89%A5%200.2.0-0f7a6a?style=flat-square" alt="DeepSeek Harness 0.2.0 或更新版本">
   <img src="https://img.shields.io/badge/license-MIT-555555?style=flat-square" alt="MIT 授權">
@@ -38,119 +38,48 @@
 
 ## 為何需要這個插件
 
-HKU 閘道使用 **`api-key` 標頭**驗證，而不是 `Authorization: Bearer`。DSH 中每一個通用提供方
-路由都送出 bearer 驗證，這就是為什麼在「設定 → 模型」下手動宣告的 `hku-openai` 路由會得到：
+HKU 閘道使用 **`api-key` 標頭**驗證，而不是 `Authorization: Bearer`。DSH 中每個通用提供方
+路由送出的都是 bearer 驗證，所以在 **設定 → 模型** 下手動宣告的路由只會得到：
 
 ```
 401 Access denied due to missing subscription key.
 ```
 
-本插件為閘道實際提供的協定註冊自己的適配器，因此標頭正確，模型的行為也與任何其他 DSH
-模型相同：串流、工具呼叫、推理、用量。
+本插件為閘道提供的三種協定註冊自己的適配器，因此標頭正確，模型的行為也與任何其他 DSH
+模型相同。
 
-| 路由 | 協定 | 端點 | 模型 |
-|---|---|---|---|
-| `hku-chat` | Chat Completions | `https://api.hku.hk/deepseek/models` → `/chat/completions` | DeepSeek V3.2、V4 Flash、V4.1 Flash (1017)、V4 Pro、Kimi K3.1 Pro |
-| `hku-responses` | Responses | `https://api.hku.hk/openai/v1` → `/responses` | GPT-4.1 系列、o4-mini、GPT-5 系列、GPT-6 系列 |
-| `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` → `/chat/completions` | Gemini 2.5 Flash、3 Flash (preview)、3.1 Pro (preview)、3.5 Flash、4 Carbon、4 Hydrogen |
+| 路由 | 協定 | 端點 |
+|---|---|---|
+| `hku-chat` | Chat Completions | `https://api.hku.hk/deepseek/models` |
+| `hku-responses` | Responses | `https://api.hku.hk/openai/v1` |
+| `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` |
 
-OpenAI 清單是 HKU 開發者手冊所公布的目錄。你的訂閱未包含的模型，閘道會回 `500` 而不是
-`404`，因此請在設定頁面上把用不到的模型保持關閉。
-
-OpenAI 前綴**只提供 Responses** —— `/openai/v1/chat/completions` 在此閘道上回傳 404，因此
-指向該路徑的「自訂模型 API」項目無法運作。
-
-Gemini 服務則是其中範圍最窄的一個：它的 Chat Completions 操作只接受一個模型 id 與一份
-`content` 為字串的訊息清單，只回傳一份 JSON 文件，而且不提供函式呼叫 —— 除了它自帶的
-`url_context`，閘道會拒絕任何工具。詳見[已知限制](#已知限制)。
-
-## 你會得到什麼
-
-| | |
-|---|---|
-| **三種協定，一個選擇器** | 每個 HKU 前綴都成為一般的 DSH 提供方：同一個輸入區、同一個選擇器、同一個設定頁。工具呼叫與串流輸出仍取決於具體路由。 |
-| **可容錯切換的金鑰池** | 請求會在所有已設定的金鑰之間輪替；被閘道拒絕的金鑰會在送出第一個區塊之前就被跳過，因此容錯切換不會重複送出答案。 |
-| **個別模型開關** | 目錄中的任何模型都能從選擇器隱藏並拒絕請求，不必編輯檔案。目錄本身永遠不會被破壞。 |
-| **由你掌握的模型目錄** | 重新命名模型、變更閘道 id、重新調整上下文視窗或輸出上限、宣告推理等級、新增隨附目錄沒有的模型，或刪除你從未使用的模型 —— 全都在設定頁面上完成。 |
-| **單一設定頁面** | 啟用路由、重新命名、編輯端點、管理模型目錄、切換模型、新增或移除金鑰插槽 —— 全都在「設定 → HKU 生成式 AI」中完成。 |
-| **健康檢查工具** | `hku_llm_status` 回報路由、憑證與模型，並可發出一次小型即時呼叫。 |
-| **告訴你該怎麼做的錯誤** | `401`、`404`、`429`、`5xx`、2 MiB 邊緣限制以及帳戶額度用盡，各自對應到一個具名代碼與可據以行動的訊息。 |
-
-## 設定頁面
-
-<img src="docs/assets/settings-page.svg" width="760" alt="HKU 生成式 AI 設定頁面：啟用開關、金鑰插槽，以及一張含名稱、端點與可編輯模型列的路由卡片">
-
-<p align="center"><sub>「設定 → HKU 生成式 AI」示意圖。實際頁面會依你的 DSH 主題呈現，並顯示你自己的金鑰插槽。</sub></p>
-
-那個頁面是唯一能完成這些事的地方：
-
-- 開啟或關閉每個路由；
-- 重新命名路由並編輯其端點；
-- **管理模型目錄** —— 開啟模型的參數以變更其閘道 id、標籤、上下文視窗、輸出上限、輸入
-  類型或推理等級；**新增模型** 會附加隨附目錄沒有的項目，**移除** 則刪除你從未使用的項目；
-- **切換個別模型** —— 未勾選的模型會離開選擇器並拒絕請求，直到再次勾選為止，而該項目本身
-  仍留在目錄中；
-- **維護 Developer Portal 金鑰池** —— `新增金鑰` 會附加一個插槽、`移除` 會刪除一個，請求
-  會在所有已設定的金鑰之間輪替；
-- 儲存或清除金鑰值（唯寫，透過憑證儲存）。
+OpenAI 前綴只提供 Responses，而 Gemini 除自帶的 `url_context` 外會拒絕任何工具 —— 詳見
+[已知限制](#已知限制)。訂閱之外的模型回傳 `500` 而不是 `404`，所以用不到的就關掉。
 
 ## 安裝
 
-### 開始之前
+`dsh-hku-llm` 已[發佈到 npm](https://www.npmjs.com/package/dsh-hku-llm)。透過你的 DSH profile 安裝：
 
-- **DeepSeek Harness 0.2.0 或更新版本**，桌面應用程式，或由你自己啟動的 Web 版本。
-- **插件包本身**，可從 npm 取得（已發佈的套件名稱為 `dsh-hku-llm`），或從
-  [github.com/r48n34/dsh-hku-llm](https://github.com/r48n34/dsh-hku-llm) 取得。只有 GitHub
-  方式需要 **PATH 中有 Git**（安裝前 DSH 會用 `git ls-remote` 檢查儲存庫，pnpm 也會用 Git
-  取得儲存庫）以及 **儲存庫必須公開**（該檢查會停用憑證輔助程式與互動提示）。
-- **一組 HKU GenAI Developer Portal 金鑰。** 在 [genai.hku.hk](https://genai.hku.hk) 建立。
-  金鑰的用量會從你的 AI 額度（AI credits）扣抵。
-- **僅支援文字模型。** 所有隨附模型都只支援文字；圖片會被替換為佔位符，而不是讓該回合失敗。
+```bash
+dsh plugin --profile web add dsh-hku-llm
+```
 
-### 1. 安裝插件包
+也可以直接從本儲存庫安裝 —— 當你需要 npm 上還沒有的提交，或 npm 不可達時使用 GitHub 形式（需要 PATH 中有 Git，且儲存庫公開）：
 
-DSH 可以從套件規格安裝插件包 —— npm 套件名稱或 Git 位址：不必手動複製儲存庫，也不必另外
-執行 `pnpm install`。DSH 會把該套件解析進你的 profile、安裝插件唯一的執行期相依套件，並
-選取該插件包。
+```bash
+dsh plugin --profile web add github:r48n34/dsh-hku-llm
+```
 
-**從 npm 安裝（建議）。** 已發佈的套件名稱為 `dsh-hku-llm`。
+如果你的 DSH 使用桌面（Desktop）profile，請改用 **設定 → 插件** 中顯示的 profile 名稱（桌面應用程式通常為 `desktop`）：
 
-1. 在 DSH 側邊欄選擇 **插件**。
-2. 選擇 **新增插件** —— 或開啟其箭頭選單並選擇 **安裝第三方插件**。
-3. 把套件名稱貼到套件/位址欄位：`dsh-hku-llm`。
-4. 確認信任提示，然後選擇 **安裝**。DSH 會從註冊表解析該套件，並顯示找到的套件與版本。
-5. 完成後選擇 **立即啟用**。如果你改成關閉對話框，插件包仍會保持安裝但處於停用狀態；請在
-   **已安裝插件** 中開啟它的 **HKU 生成式 AI 模型** 卡片。
-6. 完全結束並重新開啟 DSH。安裝會在啟動時生效：Host 部分（適配器、憑證查詢、狀態工具）
-   會載入，**設定 → HKU 生成式 AI** 也會出現在導覽中。之所以必須重新啟動，是因為 Web
-   客戶端在啟動時才會組合其模組圖。
+```bash
+dsh plugin --profile desktop add dsh-hku-llm
+```
 
-**從 GitHub 安裝。** 改為把 `https://github.com/r48n34/dsh-hku-llm` 貼到套件/位址欄位，
-其餘步驟相同。該方式需要 PATH 中有 Git 且儲存庫公開，並會跟隨儲存庫的預設分支。
+安裝完成後重新啟動一次 DSH，然後開啟 **設定 → HKU 生成式 AI**，貼上[Developer Portal 金鑰](https://genai.hku.hk)並選擇 **儲存金鑰**。取消勾選你的訂閱未包含的模型，其餘模型會出現在輸入區。這需要 DeepSeek Harness 0.2.0 或更新版本，且所有隨附模型僅支援文字。
 
-> **日後更新。** 移除插件包後重新安裝即可取得新版本 —— npm 方式會解析最新已發佈版本，
-> GitHub 方式則跟隨預設分支。DSH 沒有為第三方插件包提供個別的更新操作。
-
-### 2. 新增你的金鑰
-
-開啟 **設定 → HKU 生成式 AI**（它位於 Agent 預設集與插件市場之間）。貼上 Developer Portal
-金鑰並選擇 **儲存金鑰**。
-
-金鑰值會寫入 DSH 憑證儲存，絕不會進入 profile 檔案。偏好使用環境變數？
-`HKU_OPENAI_API_KEY` 也可以 —— 請見 [憑證](#憑證)。
-
-### 3. 選擇你的模型
-
-仍在同一個頁面：取消勾選你的訂閱未包含的模型，在模型上按 **編輯** 以調整其 id、標籤或容量，
-對目錄缺少的模型使用 **新增模型**，然後按 **儲存變更**。任何未勾選的項目都會從選擇器消失，
-並在任何網路 I/O 之前以 `UNKNOWN_MODEL` 拒絕。已移除的模型會從目錄中消失；如果改變主意，
-可用 **新增模型** 加回來。
-
-### 4. 選擇模型並開始
-
-在輸入區選擇一個 HKU 模型。`hku-chat` 是穩定的路由，建議從它開始；當上游狀況良好時，
-`hku-responses` 可讓你使用 GPT 與 o 系列模型；`hku-gemini` 則加入 Gemini 系列部署，它們
-具備 1M token 的上下文，但只回傳文字答案。
+更新或解除安裝：在 DSH 中使用 **設定 → 插件** 並重新安裝，或執行 `dsh plugin --profile <name> remove dsh-hku-llm`。
 
 ## 驗證安裝
 
@@ -205,6 +134,36 @@ DSH 可以從套件規格安裝插件包 —— npm 套件名稱或 Git 位址�
 
 失敗時會回傳對應的代碼與訊息，而不是 `ok`，因此這也是分辨「金鑰有問題」與「端點有問題」
 最快的方法。
+
+## 你會得到什麼
+
+| | |
+|---|---|
+| **三種協定，一個選擇器** | 每個 HKU 前綴都成為一般的 DSH 提供方：同一個輸入區、同一個選擇器、同一個設定頁。工具呼叫與串流輸出仍取決於具體路由。 |
+| **可容錯切換的金鑰池** | 請求會在所有已設定的金鑰之間輪替；被閘道拒絕的金鑰會在送出第一個區塊之前就被跳過，因此容錯切換不會重複送出答案。 |
+| **個別模型開關** | 目錄中的任何模型都能從選擇器隱藏並拒絕請求，不必編輯檔案。目錄本身永遠不會被破壞。 |
+| **由你掌握的模型目錄** | 重新命名模型、變更閘道 id、重新調整上下文視窗或輸出上限、宣告推理等級、新增隨附目錄沒有的模型，或刪除你從未使用的模型 —— 全都在設定頁面上完成。 |
+| **單一設定頁面** | 啟用路由、重新命名、編輯端點、管理模型目錄、切換模型、新增或移除金鑰插槽 —— 全都在「設定 → HKU 生成式 AI」中完成。 |
+| **健康檢查工具** | `hku_llm_status` 回報路由、憑證與模型，並可發出一次小型即時呼叫。 |
+| **告訴你該怎麼做的錯誤** | `401`、`404`、`429`、`5xx`、2 MiB 邊緣限制以及帳戶額度用盡，各自對應到一個具名代碼與可據以行動的訊息。 |
+
+## 設定頁面
+
+<img src="docs/assets/settings-page.svg" width="760" alt="HKU 生成式 AI 設定頁面：啟用開關、金鑰插槽，以及一張含名稱、端點與可編輯模型列的路由卡片">
+
+<p align="center"><sub>「設定 → HKU 生成式 AI」示意圖。實際頁面會依你的 DSH 主題呈現，並顯示你自己的金鑰插槽。</sub></p>
+
+那個頁面是唯一能完成這些事的地方：
+
+- 開啟或關閉每個路由；
+- 重新命名路由並編輯其端點；
+- **管理模型目錄** —— 開啟模型的參數以變更其閘道 id、標籤、上下文視窗、輸出上限、輸入
+  類型或推理等級；**新增模型** 會附加隨附目錄沒有的項目，**移除** 則刪除你從未使用的項目；
+- **切換個別模型** —— 未勾選的模型會離開選擇器並拒絕請求，直到再次勾選為止，而該項目本身
+  仍留在目錄中；
+- **維護 Developer Portal 金鑰池** —— `新增金鑰` 會附加一個插槽、`移除` 會刪除一個，請求
+  會在所有已設定的金鑰之間輪替；
+- 儲存或清除金鑰值（唯寫，透過憑證儲存）。
 
 ## 模型目錄
 
@@ -548,10 +507,10 @@ DeepSeek 與 Kimi 模型請用 `hku-chat`，它也是穩定的預設值。GPT �
 ## 開發
 
 ```bash
-pnpm install                                    # 每個複製一次：唯一的執行期相依套件
+pnpm install                                    # 每個複製一次：執行期相依套件與 Vitest
 node scripts/link-stubs.mjs                     # 掛載 Host 套件的開發副本
-npm run check                                   # 五套離線測試套件
-HKU_TEST_KEY=... node scripts/smoke.mjs --all   # 即時連線測試，涵蓋每種協定
+npm test                                        # 全部離線測試套件（Vitest，無需網路）
+HKU_TEST_KEY=... node scripts/smoke.mjs --all   # 可選的即時檢查（CI 不會執行）
 node scripts/link-stubs.mjs --unlink            # 安裝插件包之前執行
 ```
 
@@ -560,6 +519,9 @@ node scripts/link-stubs.mjs --unlink            # 安裝插件包之前執行
 `link-stubs` 讓一份單純的 checkout 能解析 Host 提供的 peer 套件。**當 stub 處於掛載狀態時，
 這個目錄的已安裝副本也會解析到它們**，因此在 `install_bundle` 之前請先解除連結，需要再跑
 測試套件時再重新連結。此腳本絕不會覆寫不是由它建立的套件。
+
+與本機相同，[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 會在每次推送到 `main`
+時執行全部離線測試套件。
 
 完整的開發者指南 —— 架構、接縫契約、請求生命週期、測試策略、操作範例、封裝與發佈檢查
 清單 —— 位於 [DEVELOPMENT.md](DEVELOPMENT.md)。

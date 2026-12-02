@@ -17,7 +17,7 @@ nothing else.
 | **Language** | ESM only (`"type": "module"`); the browser half is loaded as-is |
 | **Dependencies** | `@deepseek-ai/schemastery` at runtime; `@deepseek-ai/dsh-llm` and `@deepseek-ai/dsh-tools` from the Host |
 | **Entry points** | `index.js` (Host), `client.js` (Web settings page) |
-| **Offline tests** | five suites, no network, no Host install |
+| **Offline tests** | eleven suites, no network, no Host install |
 | **Live tests** | one smoke script, needs a Developer Portal key |
 
 ## Contents
@@ -48,20 +48,23 @@ cd dsh-hku-llm
 
 pnpm install      # the one runtime dependency (@deepseek-ai/schemastery)
 npm run stubs     # link the dev copies of the Host packages into node_modules
-npm run check     # run all five offline suites
+npm run check     # run every offline suite
 ```
 
-Expected output ends with:
+Expected output ends with a Vitest summary:
 
 ```
 capacity-defaults are current (25)
 route-defaults are current (3)
-plugin check passed
-all 39 checks passed
-client check passed
-pool check passed
-gemini check passed
+
+ ✓ test/adapter.test.js (…)
+ ✓ test/chunks.test.js (…)
+ …
+ Test Files  12 passed (12)
+      Tests  … passed (…)
 ```
+
+Every suite passes without a network, a credential or a DeepSeek Harness install.
 
 ### Why `npm run stubs` is needed
 
@@ -149,7 +152,7 @@ What "done" means for a change:
 - the adapter streams text, reasoning, tool calls and usage for every protocol it serves;
 - credentials are resolved per request and never written to configuration;
 - the settings page round-trips through the settings Remote without a Host restart;
-- the five offline suites pass, and `smoke` passes with a real key when the wire changed.
+- the offline suites pass, and `smoke` passes with a real key when the wire changed.
 
 ---
 
@@ -178,14 +181,26 @@ lib/
     gemini.js            Gemini Chat Completions: build body, parse JSON/SSE replies
 
 scripts/
-  plugin-check.mjs       apply() against a stub ctx: registrations, tool, teardown
-  check-errors.mjs       failure mapping and config normalization (39 assertions)
-  client-check.mjs       loader, slot, controller diffing, guarded-service trap
-  check-pool.mjs         stubbed gateway: rotation, failover, disabled model, no key
-  check-gemini.mjs       Gemini protocol: body shape, reply envelopes, refusals
   smoke.mjs              live wire matrix, needs HKU_TEST_KEY
   link-stubs.mjs         mounts dev/host-stubs into node_modules
   sync-client-defaults.mjs    mirrors capacities and route defaults into client.js (--check)
+
+test/                    the offline proof, run by Vitest
+  package.test.js        manifest, exports, files, locale parity, module graph, CI wiring
+  plugin.test.js         apply() against a stub ctx: registrations, tool, teardown
+  errors.test.js         failure mapping and config normalization
+  sse.test.js            event framing: CRLF, multi-line data, split reads, cancellation
+  chunks.test.js         StreamChunk contract: indices, block lifecycle, tool calls
+  convert.test.js        history translation for all three protocols; refusal of images
+  wire-chat.test.js      Chat Completions body and reply parser
+  wire-responses.test.js Responses body and reply parser
+  wire-gemini.test.js    Gemini protocol: body shape, reply envelopes, refusals
+  adapter.test.js        gates, non-auth statuses, redaction, headers, aborts, rotation
+  pool.test.js           stubbed gateway: rotation, failover, disabled model, no key
+  client.test.js         loader, slot, controller diffing, guarded-service trap
+  helpers/               fixtures shared by more than one suite
+
+vitest.config.js         node environment, worker threads, test/**/*.test.js
 
 dev/host-stubs/          local stand-ins for the two peer packages (dev only)
 docs/assets/             banner, logo, architecture and flow diagrams
@@ -435,7 +450,10 @@ plugin down. Rules, in order:
    route down;
 3. trailing slashes are trimmed from `baseURL`;
 4. an `api` outside `API_KINDS` (`openai-responses`, `openai-completions`,
-   `gemini-completions`) falls back to `openai-responses`;
+   `gemini-completions`) falls back to `openai-responses`. `providerSchema.api` deliberately
+   carries **no** schema default: the schema runs before this function, so a default there
+   would overwrite the protocol a shipped route declares in rule 2 and send `hku-gemini` to
+   `/responses`. Keep the fallback here, not in the schema.
 5. models require a non-empty `id`; `contextWindow`/`maxTokens` fall back to 128000/16000
    when not positive; `input` defaults to `['text']`;
 6. `reasoningEfforts` accepts `{ level: wire }`, `['level']` or `false` and normalizes to a
@@ -610,7 +628,7 @@ remote.credentials.unset(ref)
 ```
 
 Never read `ctx.remote` as a property: Cordis throws
-`cannot get property "remote" without inject`, and `scripts/client-check.mjs` deliberately
+`cannot get property "remote" without inject`, and `test/client.test.js` deliberately
 defines a throwing getter to catch a regression.
 
 Remote results are either `{ ok, value }`, `{ ok: false, error }` or a plain value;
@@ -777,42 +795,81 @@ plugin surfaces. Adding a language means adding both: a copy table and a locale 
 
 ## 10. Testing
 
-Everything runs outside DSH and needs no credential except `smoke`.
+Everything runs outside DSH and needs no credential except `smoke`. The suites are plain
+Vitest files under `test/`, so a failure names the file, the test, and the expected value.
 
 | Suite | Proves | Cannot prove |
 |---|---|---|
-| `plugin-check.mjs` | module graph loads; schema produces the three routes; adapter and directory registrations receive the expected arguments; status tool answers; teardown releases everything; no error logs | real seam behavior |
-| `check-errors.mjs` | 39 assertions over failure mapping (401/404/429/5xx/plain-text/nested bodies), oversize vs quota heuristics, config normalization, partial-route repair, key-pool normalization | a real gateway |
-| `client-check.mjs` | loader contract, slot registration and order, controller load/diff/save, catalogue add/remove/edit operations, documented-capacity defaults and their restore action, checkbox auto-save, endpoint lock/unlock, partial-route hydration and repair, credential writes, guarded-service trap, initial render | a real browser |
-| `check-pool.mjs` | stubbed gateway: failover order, rotation cursor, disabled-model refusal, missing-credential refusal | network behavior |
-| `check-gemini.mjs` | Gemini protocol: the body carries only documented fields, every reply envelope parses, refusals are classified, one request dispatches through the real adapter | a live gateway |
+| `package.test.js` | the published artefact: every `exports` and `files` target exists, `lib/` is wholly shipped, the browser half has no top-level import, the locales share their keys, every module is reachable from `index.js`, README links resolve, and every suite is documented and wired into `npm test` and CI | that `npm pack` selects the right files |
+| `plugin.test.js` | module graph loads; schema produces the three routes; adapter and directory registrations receive the expected arguments; status tool answers; teardown releases everything; no error logs; `BUILD` matches the manifest version | real seam behavior |
+| `errors.test.js` | failure mapping (401/404/429/5xx/plain-text/nested bodies), oversize vs quota heuristics, config normalization, partial-route repair, key-pool normalization | a real gateway |
+| `sse.test.js` | event framing: one payload per blank line, multi-line data, CRLF, comments, frames split across reads, byte-split UTF-8, an unterminated tail, and reader cancellation | gateway framing quirks |
+| `chunks.test.js` | the `StreamChunk` contract: sequential block indices, one open text or reasoning block, the tool-call lifecycle, a forced close on finish, the `{}` arguments default | how the seam consumes the sequence |
+| `convert.test.js` | history translation for all three protocols, tool calls and results, Gemini folding and adjacent merging, tool filtering, and the image/file refusal | how the harness assembles history |
+| `wire-chat.test.js` | the Chat Completions request body and reply parser: finish mapping, usage detail, in-band errors | a live gateway |
+| `wire-responses.test.js` | the Responses request body and reply parser: `response.*` events, truncation, failure events | a live gateway |
+| `wire-gemini.test.js` | Gemini protocol: the body carries only documented fields, every reply envelope parses, refusals are classified, one request dispatches through the real adapter | a live gateway |
+| `adapter.test.js` | route and model gates, non-auth statuses are not retried, a 401 body that echoes the key is redacted, header precedence, fetch and mid-stream abort, empty answers, rotation order and TTLs | a broken network |
+| `pool.test.js` | stubbed gateway: failover order, rotation cursor, disabled-model refusal, missing-credential refusal | network behavior |
+| `client.test.js` | loader contract, slot registration and order, controller load/diff/save, catalogue add/remove/edit operations, documented-capacity defaults and their restore action, checkbox auto-save, endpoint lock/unlock, partial-route hydration and repair, credential writes, guarded-service trap, initial render | a real browser |
 | `smoke.mjs` | live text, reasoning, tool call, multi-turn tool history, unknown-model guard; the Responses and Gemini routes with `--all` | failure paths that need a broken gateway |
 
 Run them directly or through the manifest:
 
 ```bash
-node scripts/plugin-check.mjs
-node scripts/check-errors.mjs
-node scripts/client-check.mjs
-node scripts/check-pool.mjs
-node scripts/check-gemini.mjs
+npx vitest run                        # every suite, once
+npx vitest run test/sse.test.js       # one suite
+npx vitest                            # watch mode
 npm run defaults       # refresh client.js after editing lib/models.js
-npm run check          # stubs + capacity sync + all five
+npm run check          # stubs + capacity sync + every suite (what CI runs)
 ```
+
+`npm test` mounts the Host stubs first through `pretest`; a directly invoked `npx vitest` needs
+`npm run stubs` once in a bare checkout. Vitest 5 itself needs Node 22.12 or newer, which is a
+development-only constraint — the published plugin runs on any Node 22, because Vitest is not a
+runtime dependency.
 
 ### How the fake gateway works
 
-`check-pool.mjs` replaces `globalThis.fetch` with a function that inspects the `api-key`
+`pool.test.js` replaces `globalThis.fetch` with a function that inspects the `api-key`
 header. The first key answers `401` with the gateway's real body, the second answers a
 minimal SSE stream. That is enough to assert attempt order, cursor advance, and that the
-stream text survived. Copy that shape for any new failover rule.
+stream text survived. Copy that shape for any new failover rule; restore the global in
+`afterEach`, or the next test answers from the previous gateway.
 
 ### How the Client is exercised
 
-`client-check.mjs` sets `globalThis.window.__ModuleLoader__.load` to capture the module
+`client.test.js` sets `globalThis.window.__ModuleLoader__.load` to capture the module
 spec, calls the factory with a React stub, then drives the controller against a fake
 Remote. The React stub only implements what one render needs — do not grow it into a
 renderer; assert on the controller and on the tree instead.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs the same suites on every push to `main` and on every pull
+request, so a green local `npm run check` and a green CI run mean the same thing.
+
+| Job | Runner | What it runs |
+|---|---|---|
+| `offline` | Ubuntu with Node 22 and 24; Windows with Node 22 | `npm install`, then `npm run check`; the Ubuntu/Node 22 run also does `npm pack --dry-run` and reads the file list |
+
+Only `@deepseek-ai/schemastery` and Vitest are installed: the two Host peers stay optional and
+the suites mount `dev/host-stubs` themselves, so CI needs no DeepSeek Harness install and no
+credential. The Windows job is deliberate — `scripts/link-stubs.mjs` takes a different path
+there (a junction, with a plain copy as fallback), every suite loads `lib/` with native
+path separators, and Vitest runs on worker threads rather than forked processes.
+
+CI proves the plugin works, not that the gateway answers: it holds no `HKU_TEST_KEY` and never
+calls HKU, so a pull request from a fork runs the same thing as a push to `main`. The live wire
+matrix is a manual, local step before a release, run with your own key:
+
+```bash
+HKU_TEST_KEY=… node scripts/smoke.mjs --all   # PowerShell: $env:HKU_TEST_KEY = '…'
+```
+
+If you add a suite, name it `test/<name>.test.js`: the `include` glob in `vitest.config.js`
+picks it up, CI runs it through `npm run check`, and `package.test.js` fails while
+`DEVELOPMENT.md` does not list it.
 
 ---
 
@@ -835,7 +892,7 @@ remains the default for a fresh profile.
 3. If it should be on by default, do nothing — `enabled` defaults to true. Otherwise set
    `enabled: false` so it ships hidden behind a toggle.
 4. Update the catalogue tables in `README.md`.
-5. `node scripts/check-pool.mjs` (it asserts a few ids), then `smoke` with the model.
+5. `npx vitest run test/pool.test.js` (it asserts a few ids), then `smoke` with the model.
 
 ### Add a vendor route
 
@@ -853,7 +910,7 @@ from section 7. Then four touch points:
 2. the `api` union in `lib/config.js` **and** the `API_KINDS` set in `normalizeRoutes`
    (a value missing from the set silently falls back to `openai-responses`);
 3. the `API_LABEL` map in `client.js`, so the route card shows a readable chip;
-4. a suite in `scripts/` and a live case in `smoke.mjs`.
+4. a suite under `test/` and a live case in `smoke.mjs`.
 
 If the gateway can stream, send `accept: text/event-stream`; otherwise ask for the document
 you actually want and let the parser sniff. Never send a field the published schema lacks:
@@ -863,21 +920,25 @@ an undocumented field risks failing the whole route for no gain.
 ### Change the rotation or rejection policy
 
 All of it lives in `lib/adapter.js`: `cursorOf`, `orderKeys`, `markRejected`, `clearRejected`.
-The offline proof is `check-pool.mjs` — extend it before changing behavior, and keep the
+The offline proof is `test/pool.test.js` — extend it before changing behavior, and keep the
 "fail over only before output" property.
 
 ### Add a settings field
 
-1. `lib/config.js`: add the field to `modelSchema` or `providerSchema` with a default.
+1. `lib/config.js`: add the field to `modelSchema` or `providerSchema` with a default —
+   except for a field the catalogue in `lib/models.js` already declares per route
+   (`api`, `baseURL`, `displayName`). A schema default is applied before `normalizeRoutes`
+   runs, so it silently wins over the catalogue value; leave those three without one and let
+   `normalizeRoutes` supply the fallback.
 2. `normalizeRoutes()`: validate and default it for the runtime table.
 3. `client.js`: read it in `load()`, render it in `HkuSection`, include it in `desired()`.
 4. `controller.save()`: append one diff operation when it changed.
-5. `scripts/client-check.mjs`: assert the operation; `scripts/plugin-check.mjs` if the
+5. `test/client.test.js`: assert the operation; `test/plugin.test.js` if the
    registration shape changed.
 
 ### Add an error mapping
 
-`lib/errors.js` first (status map or a heuristic), then `check-errors.mjs` with the exact
+`lib/errors.js` first (status map or a heuristic), then `test/errors.test.js` with the exact
 body and size that reproduces it. Keep the message actionable: what happened, and the one
 thing the reader can do.
 
@@ -890,13 +951,13 @@ thing the reader can do.
 | Field | Value | Why it matters |
 |---|---|---|
 | `name` | `dsh-hku-llm` | package name; also the `name` in `cordis.patch.yml` |
-| `version` | `1.6.0` | must match `BUILD` in `client.js` |
+| `version` | `1.6.1` | must match `BUILD` in `client.js`; `test/plugin.test.js` enforces it |
 | `private` | absent | the package is published; a stray `true` blocks `npm publish` |
 | `type` | `module` | everything is ESM |
 | `license`, `author`, `homepage`, `repository`, `bugs` | MIT, contributors, the GitHub URL | what the npm listing links to; relative README images resolve against `repository` |
 | `publishConfig.access` | `public` | explicit for the first publish |
 | `exports` | `.`, `./client`, `./locale/*.json`, `./icon`, `./package.json` | how the Host and the browser find each half |
-| `files` | `index.js`, `client.js`, `lib/**`, `cordis.patch.yml`, `locale`, `icon.svg`, `LICENSE`, all three READMEs, `DEVELOPMENT.md`, `docs/**/*.svg` | what a pack ships; `dev/` and `scripts/` stay out |
+| `files` | `index.js`, `client.js`, `lib/**`, `cordis.patch.yml`, `locale`, `icon.svg`, `LICENSE`, `README.md`, `README-zh-CN.md`, `README-zh-TW.md`, `DEVELOPMENT.md`, `docs/**/*.svg` | what a pack ships; `dev/`, `scripts/` and `test/` stay out |
 | `peerDependencies` | `@deepseek-ai/dsh-llm`, `@deepseek-ai/dsh-tools` (≥ 0.2.0) | provided by the Host |
 | `peerDependenciesMeta` | both `optional: true` | no package manager installs them, and a plain `npm install` of this package never resolves the Host's prerelease versions |
 | `dependencies` | `@deepseek-ai/schemastery` | the only package the plugin resolves itself |
@@ -916,6 +977,15 @@ thing the reader can do.
 `id` must equal `export const name` — it is the settings namespace the page writes to. If
 the two drift, the page renders "not active in this profile" while the Host half runs.
 
+### Which README npm publishes
+
+npm builds the package page from a `{README,README.*}` glob and takes the **first** match, and
+that glob returns those names in reverse alphabetical order. A `README.zh-TW.md` would
+therefore win over `README.md`, and the npm page would open in Traditional Chinese. The
+translations are named with a hyphen (`README-zh-CN.md`, `README-zh-TW.md`) because that
+pattern does not match `README.*`. Keep that shape: renaming them back silently changes which
+document the package page shows.
+
 ### Bumping the version
 
 Two files, one commit:
@@ -928,12 +998,13 @@ build is actually loaded. A stale `BUILD` makes bug reports ambiguous.
 
 ### Release checklist
 
-1. `npm run check` — five suites green. `prepublishOnly` runs the same command, so a red
+1. `npm run check` — every suite green. `prepublishOnly` runs the same command, so a red
    tree cannot be published.
 2. `HKU_TEST_KEY=… node scripts/smoke.mjs --all` — every protocol, including the
    multi-turn tool history case and the Gemini text cases.
-3. Bump `version` and `BUILD`; update the catalogue tables if models changed, and the
-   version badge in each README.
+3. Bump `version` and `BUILD` (the plugin check fails when they disagree); update the
+   catalogue tables if models changed. The npm badge reads the published version, so no
+   README edit is needed for a version bump.
 4. `npm pack --dry-run` — read the file list: two halves, `lib/**`, the patch, locale, icon,
    the docs, and nothing from `dev/`, `scripts/` or `node_modules/`.
 5. `npm publish` (add `--dry-run` first if you want the full report without uploading), then
@@ -977,7 +1048,7 @@ build is actually loaded. A stale `BUILD` makes bug reports ambiguous.
 
 ### Reproduce a failure without HKU
 
-Stub `globalThis.fetch` exactly as `check-pool.mjs` does: return a `Response` with the
+Stub `globalThis.fetch` exactly as `test/pool.test.js` does: return a `Response` with the
 gateway's body and status. That covers 401, 404, 429, 5xx, the oversize 400 and the quota
 400 without touching the network.
 

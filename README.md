@@ -1,4 +1,4 @@
-**Language:** **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
+**Language:** **English** · [简体中文](README-zh-CN.md) · [繁體中文](README-zh-TW.md)
 
 # dsh-hku-llm
 
@@ -7,7 +7,7 @@
 </div>
 
 <div align="center">
-  <img src="https://img.shields.io/badge/version-1.6.0-0f7a6a?style=flat-square" alt="Version 1.6.0">
+  <a href="https://www.npmjs.com/package/dsh-hku-llm"><img src="https://img.shields.io/npm/v/dsh-hku-llm?style=flat-square&color=cb3837" alt="dsh-hku-llm on npm"></a>
   <img src="https://img.shields.io/badge/models-25%20in%203%20routes-0d2b4b?style=flat-square" alt="25 models in 3 routes">
   <img src="https://img.shields.io/badge/DeepSeek%20Harness-%E2%89%A5%200.2.0-0f7a6a?style=flat-square" alt="DeepSeek Harness 0.2.0 or newer">
   <img src="https://img.shields.io/badge/license-MIT-555555?style=flat-square" alt="MIT license">
@@ -41,132 +41,49 @@
 ## Why this plugin exists
 
 The HKU gateway authenticates with an **`api-key` header**, not `Authorization: Bearer`.
-Every generic provider route in DSH sends bearer auth, which is why a hand-declared
-`hku-openai` route under Settings → Models answers:
+Every generic provider route in DSH sends bearer auth, so a hand-declared route under
+**Settings → Models** answers:
 
 ```
 401 Access denied due to missing subscription key.
 ```
 
-This plugin registers its own adapter for the protocols the gateway actually serves, so the
-header is correct and the models behave like any other DSH model: streaming, tool calls,
-reasoning, usage.
+This plugin registers its own adapter for the three protocols the gateway serves, so the
+header is right and the models behave like any other DSH model.
 
-| Route | Protocol | Endpoint | Models |
-|---|---|---|---|
-| `hku-chat` | Chat Completions | `https://api.hku.hk/deepseek/models` → `/chat/completions` | DeepSeek V3.2, V4 Flash, V4.1 Flash (1017), V4 Pro, Kimi K3.1 Pro |
-| `hku-responses` | Responses | `https://api.hku.hk/openai/v1` → `/responses` | GPT-4.1 family, o4-mini, GPT-5 family, GPT-6 family |
-| `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` → `/chat/completions` | Gemini 2.5 Flash, 3 Flash (preview), 3.1 Pro (preview), 3.5 Flash, 4 Carbon, 4 Hydrogen |
+| Route | Protocol | Endpoint |
+|---|---|---|
+| `hku-chat` | Chat Completions | `https://api.hku.hk/deepseek/models` |
+| `hku-responses` | Responses | `https://api.hku.hk/openai/v1` |
+| `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` |
 
-The OpenAI list is the catalogue published in the HKU developer playbook. A model your
-subscription does not include answers `500` from the gateway rather than a `404`, so leave
-the ones you do not use switched off on the settings page.
-
-The OpenAI prefix serves **Responses only** — `/openai/v1/chat/completions` returns 404 on
-this gateway, so a "custom model API" entry pointed at that path cannot work.
-
-The Gemini service is the narrow one: its Chat Completions operation takes a model id and a
-string-`content` message list, answers one JSON document, and offers no function calling —
-the gateway refuses every tool but its own `url_context`. See
-[Known limits](#known-limits).
-
-## What you get
-
-| | |
-|---|---|
-| **Three protocols, one picker** | Every HKU prefix becomes an ordinary DSH provider: one composer, one picker, one settings page. Tool calls and token streaming still depend on the route. |
-| **A key pool that fails over** | Requests rotate across every configured key; a key the gateway rejects is skipped before the first chunk, so a failover never duplicates an answer. |
-| **Per-model switches** | Any catalogue model can be hidden from the picker and refused, without editing files. The catalogue itself is never destroyed. |
-| **A catalogue you own** | Rename a model, change the gateway id, retune its context window or output cap, declare reasoning levels, add a model the shipped catalogue lacks, or delete one you never use — all on the settings page. |
-| **One settings page** | Enable the routes, rename them, edit endpoints, manage the model catalogue, toggle models, add or remove key slots — all in Settings → HKU GenAI. |
-| **A health check tool** | `hku_llm_status` reports routes, credentials and models, and can make one small live call. |
-| **Errors that say what to do** | `401`, `404`, `429`, `5xx`, the 2 MiB edge limit and an empty account each map to a named code with an actionable message. |
-
-## The settings page
-
-<img src="docs/assets/settings-page.svg" width="760" alt="The HKU GenAI settings page: enable switch, key slots, and a route card with its name, endpoint and editable model rows">
-
-<p align="center"><sub>Illustration of Settings → HKU GenAI. The real page follows your DSH theme and shows your own key slots.</sub></p>
-
-That page is the one place to:
-
-- switch every route on or off;
-- rename a route and edit its endpoint;
-- **manage the model catalogue** — open a model's parameters to change its gateway
-  id, label, context window, output cap, input types or reasoning levels; **Add model**
-  appends an entry the shipped catalogue lacks, **Remove** deletes one you never use;
-- **toggle individual models** — an unchecked model leaves the picker and refuses
-  requests until it is checked again, while the entry itself stays in the catalogue;
-- **keep a pool of Developer Portal keys** — `Add key` appends a slot, `Remove` deletes
-  one, and requests rotate across every configured key;
-- store or clear a key value (write-only, through the credential store).
+The OpenAI prefix serves Responses only, and Gemini refuses every tool but its own
+`url_context` — see [Known limits](#known-limits). A model outside your subscription answers
+`500` rather than `404`, so switch off what you do not use.
 
 ## Install
 
-### Before you start
+`dsh-hku-llm` is [published on npm](https://www.npmjs.com/package/dsh-hku-llm). Install it through your DSH profile:
 
-- **DeepSeek Harness 0.2.0 or newer**, desktop app or a Web build you launch yourself.
-- **The bundle itself**, from npm (the published package is `dsh-hku-llm`) or from
-  [github.com/r48n34/dsh-hku-llm](https://github.com/r48n34/dsh-hku-llm). Only the GitHub
-  route needs **Git on your PATH** — DSH checks a repository with `git ls-remote` before
-  installing, and pnpm fetches it with Git — and a **public repository**, because that
-  check runs with credential helpers and prompts disabled.
-- **An HKU GenAI Developer Portal key.** Create one at
-  [genai.hku.hk](https://genai.hku.hk). The key is charged against your AI credits.
-- **Text models only.** Every shipped model is text-only; images are replaced with
-  placeholders instead of failing the turn.
+```bash
+dsh plugin --profile web add dsh-hku-llm
+```
 
-### 1. Install the bundle
+The same plugin can also be installed straight from this repository — use the GitHub form when you need a commit that is not on npm yet, or when npm is unreachable (it needs Git on your PATH and a public repository):
 
-DSH installs a plugin bundle from a package spec — an npm name or a Git address. There is no
-manual clone and no separate `pnpm install`: DSH resolves the package into your profile,
-installs its one runtime dependency, and selects the bundle.
+```bash
+dsh plugin --profile web add github:r48n34/dsh-hku-llm
+```
 
-**From npm (recommended).** The package is published as `dsh-hku-llm`.
+If your DSH runs the Desktop profile, use the profile name shown in **Settings → Plugins** (for the Desktop app this is usually `desktop`):
 
-1. Select **Plugins** in the DSH sidebar.
-2. Select **Add plugin** — or open its arrow menu and choose **Install a third-party
-   plugin**.
-3. Paste the package name into the package field: `dsh-hku-llm`.
-4. Acknowledge the trust notice, then select **Install**. DSH resolves the package from
-   the registry and shows the package and version it found.
-5. When the install finishes, select **Enable now**. If you close the dialog instead, the
-   bundle stays installed but off; switch on its **HKU GenAI Models** card under
-   **Installed plugins**.
-6. Fully quit and reopen DSH. The install takes effect at startup: the Host half (adapter,
-   credential lookup, status tool) loads, and **Settings → HKU GenAI** appears in the
-   navigation. That restart is required because the Web client composes its module graph
-   at boot.
+```bash
+dsh plugin --profile desktop add dsh-hku-llm
+```
 
-**From GitHub.** Paste `https://github.com/r48n34/dsh-hku-llm` into the package field
-instead; the remaining steps are the same. That route needs Git on your PATH and a public
-repository, and it follows the repository's default branch.
+After installing, restart DSH once, then open **Settings → HKU GenAI**, paste your [Developer Portal key](https://genai.hku.hk) and choose **Save key**. Uncheck the models your subscription does not include; the composer offers the rest. This needs DeepSeek Harness 0.2.0 or newer, and every shipped model is text-only.
 
-> **Updating later.** Remove the bundle and install it again to pick up a newer release —
-> from npm, DSH resolves the newest published version; from GitHub, the default branch.
-> DSH has no separate update action for third-party bundles.
-
-### 2. Add your key
-
-Open **Settings → HKU GenAI** (it sits between Agent presets and Plugin Market). Paste the
-Developer Portal key and choose **Save key**.
-
-The value goes to the DSH credential store, never into the profile file. Prefer the
-environment? `HKU_OPENAI_API_KEY` works too — see [Credential](#credential).
-
-### 3. Choose your models
-
-Still on the page: uncheck the models your subscription does not include, press **Edit**
-on a model to retune its id, label or capacities, use **Add model** for one the catalogue
-lacks, and press **Save changes**. Anything unchecked disappears from the picker and is
-refused with `UNKNOWN_MODEL` before any network I/O. A removed model is gone from the
-catalogue; add it back with **Add model** if you change your mind.
-
-### 4. Pick a model and go
-
-Choose an HKU model in the composer. `hku-chat` is the stable route and the one to start
-with; `hku-responses` gives you the GPT and o-series models when that upstream is healthy;
-`hku-gemini` adds the Gemini deployments with their 1M-token context, text answers only.
+To update or remove it, use **Settings → Plugins** in DSH and install again, or `dsh plugin --profile <name> remove dsh-hku-llm`.
 
 ## Verify the install
 
@@ -222,6 +139,37 @@ To prove the key actually works, make one small live call:
 
 A failure comes back with the mapped code and message instead of `ok`, so this is also the
 fastest way to tell a bad key from a bad endpoint.
+
+## What you get
+
+| | |
+|---|---|
+| **Three protocols, one picker** | Every HKU prefix becomes an ordinary DSH provider: one composer, one picker, one settings page. Tool calls and token streaming still depend on the route. |
+| **A key pool that fails over** | Requests rotate across every configured key; a key the gateway rejects is skipped before the first chunk, so a failover never duplicates an answer. |
+| **Per-model switches** | Any catalogue model can be hidden from the picker and refused, without editing files. The catalogue itself is never destroyed. |
+| **A catalogue you own** | Rename a model, change the gateway id, retune its context window or output cap, declare reasoning levels, add a model the shipped catalogue lacks, or delete one you never use — all on the settings page. |
+| **One settings page** | Enable the routes, rename them, edit endpoints, manage the model catalogue, toggle models, add or remove key slots — all in Settings → HKU GenAI. |
+| **A health check tool** | `hku_llm_status` reports routes, credentials and models, and can make one small live call. |
+| **Errors that say what to do** | `401`, `404`, `429`, `5xx`, the 2 MiB edge limit and an empty account each map to a named code with an actionable message. |
+
+## The settings page
+
+<img src="docs/assets/settings-page.svg" width="760" alt="The HKU GenAI settings page: enable switch, key slots, and a route card with its name, endpoint and editable model rows">
+
+<p align="center"><sub>Illustration of Settings → HKU GenAI. The real page follows your DSH theme and shows your own key slots.</sub></p>
+
+That page is the one place to:
+
+- switch every route on or off;
+- rename a route and edit its endpoint;
+- **manage the model catalogue** — open a model's parameters to change its gateway
+  id, label, context window, output cap, input types or reasoning levels; **Add model**
+  appends an entry the shipped catalogue lacks, **Remove** deletes one you never use;
+- **toggle individual models** — an unchecked model leaves the picker and refuses
+  requests until it is checked again, while the entry itself stays in the catalogue;
+- **keep a pool of Developer Portal keys** — `Add key` appends a slot, `Remove` deletes
+  one, and requests rotate across every configured key;
+- store or clear a key value (write-only, through the credential store).
 
 ## Model catalogue
 
@@ -605,10 +553,10 @@ rather than failing the turn.
 ## Development
 
 ```bash
-pnpm install                                    # once per clone: the one runtime dependency
+pnpm install                                    # once per clone: the runtime dependency and Vitest
 node scripts/link-stubs.mjs                     # mount dev copies of the Host packages
-npm run check                                   # the five offline suites
-HKU_TEST_KEY=... node scripts/smoke.mjs --all   # live wire tests, every protocol
+npm test                                        # every offline suite (Vitest, no network)
+HKU_TEST_KEY=... node scripts/smoke.mjs --all   # optional live check (CI never runs it)
 node scripts/link-stubs.mjs --unlink            # before installing the bundle
 ```
 
@@ -618,6 +566,10 @@ In PowerShell, set the key first: `$env:HKU_TEST_KEY = '...'`.
 **While the stubs are mounted, an installed copy of this directory resolves them too**, so
 unlink before `install_bundle` and relink when you want the suites again. The script never
 overwrites a package it did not create.
+
+The same suites run on every push to `main` through
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml), so a green local run and a green CI
+run mean the same thing.
 
 The full developer guide — architecture, seam contracts, request lifecycle, testing
 strategy, recipes, packaging and the release checklist — is in

@@ -1,0 +1,65 @@
+# Continuous integration for dsh-hku-llm.
+#
+# The offline suites are the same ones `npm run check` runs locally, and the same
+# ones `prepublishOnly` runs: no network, no Host install, no credential. They are
+# the whole CI proof — workability, the settings page, the wire formats and the
+# package contents. CI never calls the HKU gateway: the live wire matrix
+# (`scripts/smoke.mjs`) stays a manual, local step that needs a key.
+#
+# The matrix keeps both supported Node lines honest and runs one job on Windows,
+# where `scripts/link-stubs.mjs` exercises its junction path instead of symlinks.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A superseded run on the same ref has nothing left to prove.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: offline suites (${{ matrix.os }} · node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: 22
+          - os: ubuntu-latest
+            node: 24
+          - os: windows-latest
+            node: 22
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # Only the runtime dependency and Vitest are installed: the two Host peers
+      # are optional, and the suites mount dev/host-stubs instead of a DeepSeek
+      # Harness install.
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run every offline suite
+        run: npm run check
+
+      # Read the file list once, on the fastest job, so a stray dev/ or scripts/
+      # entry cannot reach the registry unnoticed.
+      - name: Verify what npm would publish
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm pack --dry-run

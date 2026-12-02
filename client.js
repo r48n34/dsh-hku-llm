@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const NS = 'hku-llm'
-    const BUILD = '1.6.0'
+    const BUILD = '1.6.1'
     const KEY_STEM = 'HKU_OPENAI_API_KEY'
     const DEFAULT_CONTEXT_WINDOW = 128000
     const DEFAULT_MAX_TOKENS = 16000

@@ -8,14 +8,14 @@
 
 <div align="center">
   <a href="https://www.npmjs.com/package/dsh-hku-llm"><img src="https://img.shields.io/npm/v/dsh-hku-llm?style=flat-square&color=cb3837" alt="dsh-hku-llm on npm"></a>
-  <img src="https://img.shields.io/badge/models-25%20in%203%20routes-0d2b4b?style=flat-square" alt="25 models in 3 routes">
+  <img src="https://img.shields.io/badge/models-32%20in%204%20routes-0d2b4b?style=flat-square" alt="32 models in 4 routes">
   <img src="https://img.shields.io/badge/DeepSeek%20Harness-%E2%89%A5%200.2.0-0f7a6a?style=flat-square" alt="DeepSeek Harness 0.2.0 or newer">
   <img src="https://img.shields.io/badge/license-MIT-555555?style=flat-square" alt="MIT license">
 </div>
 
 <p align="center">
   <strong>Use HKU GenAI Developer Portal models in DeepSeek Harness, with the header HKU actually accepts.</strong><br>
-  <sub>OpenAI Responses, Chat Completions and Gemini · rotating key pool · editable model catalogue · one settings page</sub>
+  <sub>OpenAI Responses, Chat Completions, Gemini and AWS Bedrock Qwen · rotating key pool · editable model catalogue · one settings page</sub>
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ Every generic provider route in DSH sends bearer auth, so a hand-declared route 
 401 Access denied due to missing subscription key.
 ```
 
-This plugin registers its own adapter for the three protocols the gateway serves, so the
+This plugin registers its own adapter for the four endpoint shapes the gateway serves, so the
 header is right and the models behave like any other DSH model.
 
 | Route | Protocol | Endpoint |
@@ -56,9 +56,11 @@ header is right and the models behave like any other DSH model.
 | `hku-chat` | Chat Completions | `https://api.hku.hk/deepseek/models` |
 | `hku-responses` | Responses | `https://api.hku.hk/openai/v1` |
 | `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` |
+| `hku-qwen` | Bedrock Chat Completions | `https://api.hku.hk/bedrock` |
 
-The OpenAI prefix serves Responses only, and Gemini refuses every tool but its own
-`url_context` — see [Known limits](#known-limits). A model outside your subscription answers
+The OpenAI prefix serves Responses only, Gemini refuses every tool but its own
+`url_context`, and the Bedrock Qwen prefix selects the model in the path — see
+[Known limits](#known-limits). A model outside your subscription answers
 `500` rather than `404`, so switch off what you do not use.
 
 ## Install
@@ -100,8 +102,8 @@ disabled, and the state of each credential reference:
 {
   "plugin": "dsh-hku-llm",
   "adapterRegistered": true,
-  "routeCount": 3,
-  "settingsRows": ["hku-responses", "hku-chat", "hku-gemini"],
+  "routeCount": 4,
+  "settingsRows": ["hku-responses", "hku-chat", "hku-gemini", "hku-qwen"],
   "routes": [
     {
       "provider": "hku-chat",
@@ -144,7 +146,7 @@ fastest way to tell a bad key from a bad endpoint.
 
 | | |
 |---|---|
-| **Three protocols, one picker** | Every HKU prefix becomes an ordinary DSH provider: one composer, one picker, one settings page. Tool calls and token streaming still depend on the route. |
+| **Four routes, one picker** | Every HKU prefix becomes an ordinary DSH provider: one composer, one picker, one settings page. Tool calls and token streaming still depend on the route. |
 | **A key pool that fails over** | Requests rotate across every configured key; a key the gateway rejects is skipped before the first chunk, so a failover never duplicates an answer. |
 | **Per-model switches** | Any catalogue model can be hidden from the picker and refused, without editing files. The catalogue itself is never destroyed. |
 | **A catalogue you own** | Rename a model, change the gateway id, retune its context window or output cap, declare reasoning levels, add a model the shipped catalogue lacks, or delete one you never use — all on the settings page. |
@@ -174,19 +176,24 @@ That page is the one place to:
 ## Model catalogue
 
 Capacities are transcribed from the **Model Information** panel of the GenAI app
-(*Model Information → Text Models*), so they differ per model family instead of following
-one gateway-wide default:
+(*Model Information → Text Models*), except for the Qwen family, which the panel does not
+cover: those entries use the Amazon Bedrock model cards. Capacities differ per model family
+instead of following one gateway-wide default:
 
-| Panel context | Declared `contextWindow` | Models |
+| Documented context | Declared `contextWindow` | Models |
 |---|---|---|
 | 128k | 128000 | DeepSeek V3.2, `o4-mini` |
 | 400k | 400000 | GPT-5 nano, GPT-5 mini, GPT-5.1, GPT-5.3 codex |
 | 1M | 1048576 | GPT-4.1 family, GPT-5.4, GPT-5.5, GPT-6 family, DeepSeek V4 family, Kimi K3.1 Pro, every Gemini deployment |
+| 32K | 32768 | `qwen3-32b` |
+| 256K | 262144 | Every other Qwen deployment |
 
 The panel publishes no output ceiling, so `maxTokens` keeps the per-protocol value: 16k on
-`hku-chat` and `hku-responses`, 64k on `hku-gemini`. Declaring the real window is what lets
-a long session run before the harness compacts; retune a single model on the settings page
-if the gateway turns out to cap lower.
+`hku-chat` and `hku-responses`, 64k on `hku-gemini`. Bedrock's model cards do publish one,
+so Qwen uses 8k for `qwen3-32b`, `qwen3-235b-a22b-2507`, `qwen3-next-80b-a3b` and
+`qwen3-vl-235b-a22b`, and 16k for the three Coder deployments. Declaring the real window is
+what lets a long session run before the harness compacts; retune a single model on the
+settings page if the gateway turns out to cap lower.
 
 ### `hku-chat` — Chat Completions
 
@@ -228,11 +235,35 @@ if the gateway turns out to cap lower.
 | `gemini-4-carbon` | Gemini 4 Carbon | 1M | — |
 | `gemini-4-hydrogen` | Gemini 4 Hydrogen | 1M | — |
 
+### `hku-qwen` — AWS Bedrock Qwen
+
+| Model id | Label | Context | Output cap | Reasoning levels |
+|---|---|---|---|---|
+| `qwen3-32b` | Qwen3 32B | 32K | 8k | — |
+| `qwen3-235b-a22b-2507` | Qwen3 235B A22B (2507) | 256K | 8k | — |
+| `qwen3-next-80b-a3b` | Qwen3 Next 80B A3B | 256K | 8k | — |
+| `qwen3-coder-30b-a3b` | Qwen3 Coder 30B A3B | 256K | 16k | — |
+| `qwen3-coder-480b-a35b` | Qwen3 Coder 480B A35B | 256K | 16k | — |
+| `qwen3-coder-next` | Qwen3 Coder Next | 256K | 16k | — |
+| `qwen3-vl-235b-a22b` | Qwen3 VL 235B A22B | 256K | 8k | — |
+
+This route speaks the same Chat Completions body and replies as `hku-chat`, with the
+deployment selected in the path —
+`https://api.hku.hk/bedrock/model/{deployment-id}/chat/completions`. Tool calls, token
+streaming and usage work, and the portal meters each deployment at 60 requests per minute.
+Two differences are worth knowing:
+
+- **Stop sequences are not sent.** The Bedrock façade answers `500 Internal server error`
+  when a body carries `stop`, so the adapter drops the field instead of failing the turn.
+- **No reasoning levels.** The façade accepts `reasoning_effort` but returns no trace for
+  these deployments, so the picker offers none. Qwen3 VL is vision-capable on Bedrock, but
+  this adapter projects no images, so the entry is text-only like every other model.
+
 The OpenAI reasoning models default to `medium`. The DeepSeek entries declare `high` and
 `max` but ship no default, so the gateway's own default applies until you pick a level, and
-a model with no levels never sends the reasoning field at all. Gemini exposes no reasoning
-knob on this operation, so it declares none — a thinking trace still arrives as reasoning
-when the deployment returns one.
+a model with no levels never sends the reasoning field at all. Gemini and Qwen expose no
+reasoning knob on their operations, so they declare none — a thinking trace still arrives
+as reasoning when a deployment returns one.
 
 The Gemini service also lists four image deployments (`gemini-2.5-flash-image`,
 `gemini-3-pro-image`, `gemini-3.1-flash-image`, `gemini-nano-banana-2.1`) under its separate
@@ -246,8 +277,8 @@ not shipped in the catalogue.
 - **The Host owns the seams.** The agent loop, the LLM registry, the credential store and
   the settings Remote are all DeepSeek Harness services; the plugin registers into them
   and keeps none of their state.
-- **One adapter, three protocols.** `lib/wire/` builds the request body and parses the
-  stream for each protocol; the adapter and the chunk assembler never branch on protocol.
+- **One adapter, four routes.** `lib/wire/` builds the request body and parses the stream for
+  each protocol; the adapter and the chunk assembler never branch on protocol.
 - **Credentials are resolved per request.** `apiKeyEnv` is read through the credential seam
   on every turn, so adding or rotating a key needs no restart.
 - **Failover happens before output.** Keys are tried in rotation order; a rejected one is
@@ -266,7 +297,8 @@ edit it:
     providers:
       hku-chat:
         displayName: HKU Chat (Chat Completions)
-        api: openai-completions          # or openai-responses, gemini-completions
+        api: openai-completions          # or openai-responses, gemini-completions,
+                                         # bedrock-completions
         baseURL: https://api.hku.hk/deepseek/models
         apiKeyEnv: HKU_OPENAI_API_KEY
         headers: {}                      # extra deployment headers; api-key always wins
@@ -287,7 +319,24 @@ edit it:
           - id: gemini-2.5-flash
             contextWindow: 1048576
             maxTokens: 65536
+      hku-qwen:
+        displayName: HKU Qwen (Chat Completions)
+        api: bedrock-completions         # the model id goes into the path
+        baseURL: https://api.hku.hk/bedrock
+        models:
+          - id: qwen3-32b
+            contextWindow: 32768
+            maxTokens: 8192
 ```
+
+`bedrock-completions` builds `<baseURL>/model/<model>/chat/completions` and never forwards
+`stop`; the request is otherwise a Chat Completions body.
+
+The `providers` table is an **overlay on the shipped catalogue**, not a replacement for it. A
+route id you do not list is still served from the catalogue, so a plugin upgrade that adds a
+route — as 1.7.0 did with `hku-qwen` — appears without clearing your configuration. A shipped
+route is written into your profile only when you first edit one of its fields. Restart DSH
+once after an upgrade so the new route reaches both the Host and the browser half.
 
 `reasoningEfforts` maps a selectable level to the exact string the gateway receives;
 `off` (or an absent level) sends nothing. `enabled: false` withdraws every route while
@@ -299,8 +348,8 @@ off unless you want that: the gateway refuses any other `tools` value, including
 array, and this route never sends the harness tool set.
 
 Adding a vendor route is a config edit: point `baseURL` at any OpenAI-compatible prefix
-and list its models. The adapter appends `/responses` or `/chat/completions` according
-to `api`.
+and list its models. The adapter appends `/responses`, `/chat/completions` or — for
+`bedrock-completions` — `/model/<model>/chat/completions` according to `api`.
 
 ## Models and toggles
 
@@ -482,18 +531,23 @@ costs far more than a two-word test.
 
 - **Text only.** Every shipped model declares `input: [text]`, so the harness replaces
   images with deterministic placeholders instead of failing. Image projection is not
-  implemented, and that includes Gemini's image deployments; a model edited to accept
-  `image` input bypasses that substitution and fails with `UNSUPPORTED_CONTENT`.
+  implemented, and that includes Gemini's image deployments and the vision-capable
+  `qwen3-vl-235b-a22b`; a model edited to accept `image` input bypasses that substitution and
+  fails with `UNSUPPORTED_CONTENT`.
 - **No function calling on the Gemini route.** Its Chat Completions operation refuses every
   `tools` entry but `url_context`, so an agent turn on `hku-gemini` cannot call tools. Use
-  `hku-chat` or `hku-responses` for work that needs them; `urlContext: true` is the one
-  exception, letting Gemini fetch URLs itself.
+  `hku-chat`, `hku-responses` or `hku-qwen` for work that needs them; `urlContext: true` is
+  the one exception, letting Gemini fetch URLs itself.
 - **Gemini answers in one piece.** That operation is documented as a single response, so
   text arrives when the completion finishes rather than token by token.
-- **Context windows are the portal's numbers; output caps are not.** The Model Information
-  panel states a context window per family, so the catalogue follows it — but it states no
-  output ceiling, so `maxTokens` keeps the per-protocol guess. Retune either on the settings
-  page if a deployment caps lower.
+- **No stop sequences on the Qwen route.** The Bedrock façade answers `500 Internal server
+  error` when a body carries `stop`, so the adapter drops the field. The model stops on its
+  own, hits the output cap, or follows the prompt.
+- **Context windows are documented defaults; OpenAI and Gemini output caps are not.** The
+  Model Information panel states a context window per family, so the catalogue follows it —
+  but it states no output ceiling, so `maxTokens` keeps the per-protocol guess. The Qwen
+  entries use the Amazon Bedrock model cards, which publish both numbers. Retune either on
+  the settings page if a deployment caps lower.
 - **No model discovery.** The gateway exposes no `/models` listing; the catalogue is
   configuration. Models it adds later can be entered by hand with **Add model**.
 - **No replay state.** Assistant reasoning is not resent to the provider, so a reasoning
@@ -532,8 +586,9 @@ label and capacities so the picker and the context meter show something meaningf
 **Which route should I choose?**
 `hku-chat` for DeepSeek and Kimi models, and as the stable default. `hku-responses` for the
 GPT and o-series catalogue, when that upstream is healthy. `hku-gemini` for the Gemini
-deployments: long context, but no tool calls. Tool calls work on `hku-chat` and
-`hku-responses`; only `hku-gemini` refuses them.
+deployments: long context, but no tool calls. `hku-qwen` for the Qwen deployments, including
+the Coder models for code work. Tool calls and token streaming work on `hku-chat`,
+`hku-responses` and `hku-qwen`; only `hku-gemini` refuses them.
 
 **Can I send images?**
 Not yet. Models are declared text-only, so attachments are replaced with placeholders
@@ -557,6 +612,7 @@ pnpm install                                    # once per clone: the runtime de
 node scripts/link-stubs.mjs                     # mount dev copies of the Host packages
 npm test                                        # every offline suite (Vitest, no network)
 HKU_TEST_KEY=... node scripts/smoke.mjs --all   # optional live check (CI never runs it)
+HKU_TEST_KEY=... node scripts/smoke.mjs --qwen  # only the AWS Bedrock Qwen route
 node scripts/link-stubs.mjs --unlink            # before installing the bundle
 ```
 

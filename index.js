@@ -3,10 +3,11 @@
  *
  * The HKU gateway authenticates with an `api-key` header, which no generic
  * provider route in this profile can express, so this plugin registers its own
- * adapter for the three protocols the gateway actually serves: OpenAI Responses
- * (`/openai/v1/responses`), OpenAI Chat Completions
- * (`/deepseek/models/chat/completions`) and the Gemini Service API's Chat
- * Completions (`/vertexai-gemini/chat/completions`).
+ * adapter for the four endpoint shapes the gateway actually serves: OpenAI
+ * Responses (`/openai/v1/responses`), OpenAI Chat Completions
+ * (`/deepseek/models/chat/completions`), the Gemini Service API's Chat
+ * Completions (`/vertexai-gemini/chat/completions`) and the AWS Bedrock Qwen
+ * Chat Completions (`/bedrock/model/{deployment-id}/chat/completions`).
  *
  * @module dsh-hku-llm
  */

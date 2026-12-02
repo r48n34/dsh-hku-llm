@@ -177,6 +177,7 @@ lib/
   status-tool.js         hku_llm_status: configuration report + live probe
   wire/
     chat.js              Chat Completions: build body, parse chunk deltas
+    bedrock.js           AWS Bedrock Chat Completions: chat body minus `stop`, same parser
     responses.js         Responses: build body, parse response.* events
     gemini.js            Gemini Chat Completions: build body, parse JSON/SSE replies
 
@@ -191,8 +192,9 @@ test/                    the offline proof, run by Vitest
   errors.test.js         failure mapping and config normalization
   sse.test.js            event framing: CRLF, multi-line data, split reads, cancellation
   chunks.test.js         StreamChunk contract: indices, block lifecycle, tool calls
-  convert.test.js        history translation for all three protocols; refusal of images
+  convert.test.js        history translation for all three message shapes; refusal of images
   wire-chat.test.js      Chat Completions body and reply parser
+  wire-bedrock.test.js   Bedrock Qwen body (no `stop`/`stream_options`) and reply parser
   wire-responses.test.js Responses body and reply parser
   wire-gemini.test.js    Gemini protocol: body shape, reply envelopes, refusals
   adapter.test.js        gates, non-auth statuses, redaction, headers, aborts, rotation
@@ -232,7 +234,7 @@ Everything it registers is disposable:
 
 | Call | Returns | Used for |
 |---|---|---|
-| `ctx.llm.registerAdapter(ids, adapter)` | dispose function | makes `hku-chat` / `hku-responses` / `hku-gemini` real providers |
+| `ctx.llm.registerAdapter(ids, adapter)` | dispose function | makes `hku-chat` / `hku-responses` / `hku-gemini` / `hku-qwen` real providers |
 | `ctx.llm.registerConfigurableProviders(entries)` | dispose function | makes the routes editable from Settings → Models |
 | `ctx.tools.register(defineTool({ ... }))` | dispose function | `hku_llm_status` |
 | `ctx.get('credentials')` | service or `undefined` | resolving `apiKeyEnv` references |
@@ -375,7 +377,7 @@ Block types emitted: `text`, `reasoning`, `tool-call`. Delta types: `text-delta`
 
 ## 7. Wire protocols
 
-The three routes differ in nearly every field. `lib/wire/` isolates the differences; the
+The four routes differ in nearly every field. `lib/wire/` isolates the differences; the
 adapter only knows `route.api`.
 
 | Concern | `openai-completions` | `openai-responses` | `gemini-completions` |
@@ -393,7 +395,7 @@ adapter only knows `route.api`.
 | Finish | `finish_reason` | `response.completed` / `response.incomplete` | `finish_reason` or `finishReason` |
 | Usage | `prompt_tokens` / `completion_tokens` | `input_tokens` / `output_tokens` | either vocabulary |
 
-All three wire modules emit the same event vocabulary — `text-delta`, `reasoning-delta`,
+All four wire modules emit the same event vocabulary — `text-delta`, `reasoning-delta`,
 `tool-start`, `tool-delta`, `tool-end`, `usage`, `finish` — so `ChunkAssembler` never
 branches on protocol.
 
@@ -401,6 +403,26 @@ Chat usage also reads `completion_tokens_details.reasoning_tokens` and
 `prompt_tokens_details.cached_tokens`; Responses reads `output_tokens_details` and
 `input_tokens_details`. Both map to `reasoningTokens` and `cacheReadTokens`. Gemini reads
 `thoughtsTokenCount` and `cachedContentTokenCount` for the same two fields.
+
+### The Bedrock route is Chat Completions with a model path
+
+`hku-qwen` (`api: bedrock-completions`) speaks the same request and reply format as
+`hku-chat`. Three differences live in `lib/wire/bedrock.js` and `endpointFor()`:
+
+1. **The deployment is in the path.** `endpointFor()` builds
+   `<baseURL>/model/<model-id>/chat/completions`, because the AWS Bedrock façade routes on
+   the model id. The id is percent-encoded, since the settings page lets a user type any
+   string.
+2. **`stop` is dropped.** The façade answers `500 Internal server error` for a body that
+   carries `stop`, while it accepts `temperature`, `top_p`, `max_tokens`, `tools` and
+   `stream`. The adapter therefore never forwards the harness's stop sequences.
+3. **`stream_options` is not sent.** Usage already arrives in the final chunk, and the field
+   is not part of the published schema.
+
+Everything else is shared: `parseBedrockStream` delegates to `parseChatStream`, so tool-call
+deltas, a `reasoning_content` delta (if a deployment ever sends one), usage and `[DONE]`
+behave exactly as on `hku-chat`. The route declares no reasoning levels because the façade
+returns no trace for the shipped Qwen deployments.
 
 ### The Gemini protocol is the narrow one
 
@@ -441,7 +463,11 @@ Config = Schema.object({
 ```
 
 `normalizeRoutes(raw)` is deliberately forgiving, so a half-written draft cannot take the
-plugin down. Rules, in order:
+plugin down. The stored `providers` object is an **overlay on the shipped catalogue**: a
+shipped id it does not mention is added with its catalogue endpoint, protocol, label and
+models, so a profile written before a route shipped gains it without a config reset. A stored
+id overrides the catalogue; a custom id still needs its own endpoint and appends after the
+shipped routes. Rules, in order:
 
 1. non-object `providers` → `{}`;
 2. a route with no non-empty `baseURL` is **dropped**, not defaulted — unless its id is one
@@ -450,12 +476,14 @@ plugin down. Rules, in order:
    route down;
 3. trailing slashes are trimmed from `baseURL`;
 4. an `api` outside `API_KINDS` (`openai-responses`, `openai-completions`,
-   `gemini-completions`) falls back to `openai-responses`. `providerSchema.api` deliberately
-   carries **no** schema default: the schema runs before this function, so a default there
-   would overwrite the protocol a shipped route declares in rule 2 and send `hku-gemini` to
-   `/responses`. Keep the fallback here, not in the schema.
+   `gemini-completions`, `bedrock-completions`) falls back to `openai-responses`.
+   `providerSchema.api` deliberately carries **no** schema default: the schema runs before
+   this function, so a default there would overwrite the protocol a shipped route declares
+   in rule 2 and send `hku-gemini` or `hku-qwen` to `/responses`. Keep the fallback here,
+   not in the schema.
 5. models require a non-empty `id`; `contextWindow`/`maxTokens` fall back to 128000/16000
-   when not positive; `input` defaults to `['text']`;
+   when not positive; `input` defaults to `['text']`; a shipped route whose stored object has
+   no `models` key is repaired from the catalogue, while an explicit empty list stays empty;
 6. `reasoningEfforts` accepts `{ level: wire }`, `['level']` or `false` and normalizes to a
    map; `defaultReasoningEffort` defaults to `''`;
 7. `enabled` is `true` unless explicitly `false`;
@@ -467,25 +495,30 @@ plugin down. Rules, in order:
 
 ### `lib/models.js`
 
-The shipped catalogue plus `EFFORT_ORDER` and `EFFORT_LABEL`. Four helper shapes — plain,
-OpenAI-reasoning, DeepSeek-reasoning and Gemini entries — keep the list readable. Model ids
+The shipped catalogue plus `EFFORT_ORDER` and `EFFORT_LABEL`. Five helper shapes — plain,
+OpenAI-reasoning, DeepSeek-reasoning, Gemini and Qwen — keep the list readable. Model ids
 come from the HKU developer playbook, the Developer Portal API reference and live probing;
 every shipped model declares `input: ['text']`.
 
 Context windows are per model, transcribed from the GenAI app's **Model Information** panel
 (Text Models), which publishes one row per model with provider, developer, type, file
-support, context window and quota. It groups capacity by family, so the catalogue uses three
-constants instead of one gateway-wide default:
+support, context window and quota. The panel does not cover the Qwen family, so those rows
+come from the Amazon Bedrock model cards. Capacity is grouped by family, so the catalogue
+uses per-family constants instead of one gateway-wide default:
 
 | Panel label | Constant | Applied to |
 |---|---|---|
 | 128k | `CONTEXT_128K` (128000) | DeepSeek V3.2; `o4-mini`, which the panel omits |
 | 400k | `CONTEXT_400K` (400000) | GPT-5 nano, GPT-5 mini, GPT-5.1, GPT-5.3 codex |
 | 1M | `CONTEXT_1M` (1048576) | GPT-4.1 family, GPT-5.4, GPT-5.5, GPT-6 family, DeepSeek V4 family, Kimi K3.1 Pro, every Gemini deployment |
+| 32K | `CONTEXT_32K` (32768) | Qwen3 32B; the panel lists no Qwen capacity, so this comes from the Bedrock model card |
+| 256K | `CONTEXT_256K` (262144) | Every other Qwen deployment, again from its Bedrock model card |
 
 The panel lists no output ceiling, so `maxTokens` stays per protocol: `OUTPUT_16K` on the
-OpenAI-compatible prefixes and `OUTPUT_64K` on Gemini. Because `entry()` takes the context
-window as an argument, a new model cannot silently inherit the wrong capacity.
+OpenAI-compatible prefixes and `OUTPUT_64K` on Gemini. Bedrock's model cards do publish one,
+so the Qwen entries use `OUTPUT_8K` (Qwen3 32B, 235B A22B, Next 80B, VL 235B) or
+`OUTPUT_16K` (the three Coder deployments). Because `entry()` takes the context window as an
+argument, a new model cannot silently inherit the wrong capacity.
 
 These numbers are the **defaults** the settings page offers, not a ceiling on what a profile
 may declare: every one of them is editable per model, and `npm run defaults` mirrors the
@@ -782,6 +815,17 @@ Both halves now defend against it:
 - `normalizeRoutes()` on the Host side applies the same fallback, so the plugin serves the
   route again before anyone opens Settings.
 
+### A newly shipped route appears without a config reset
+
+`DECLARED_ROUTES` carries each shipped route's models, and `describeRoutes()` appends the
+shipped ids the profile does not store (stored routes keep their order). That is what makes a
+route added by a plugin upgrade visible in Settings even though the profile's `providers`
+object predates it. The merged row compares against the catalogue baseline, so opening and
+saving the page writes nothing; the first edit of that route writes its full model list along
+with the edited field, because a metadata-only patch would store the route with no models.
+The Host's `normalizeRoutes()` applies the same overlay, so the route is already served and
+selectable before Settings is opened.
+
 ### Copy and locale
 
 `COPY.en` / `COPY.zh` in `client.js` are the page strings. `locale/en.json` and
@@ -806,18 +850,19 @@ Vitest files under `test/`, so a failure names the file, the test, and the expec
 | Suite | Proves | Cannot prove |
 |---|---|---|
 | `package.test.js` | the published artefact: every `exports` and `files` target exists, `lib/` is wholly shipped, the browser half has no top-level import, the locales share their keys, every module is reachable from `index.js`, README links resolve, and every suite is documented and wired into `npm test` and CI | that `npm pack` selects the right files |
-| `plugin.test.js` | module graph loads; schema produces the three routes; adapter and directory registrations receive the expected arguments; status tool answers; teardown releases everything; no error logs; `BUILD` matches the manifest version | real seam behavior |
-| `errors.test.js` | failure mapping (401/404/429/5xx/plain-text/nested bodies), oversize vs quota heuristics, config normalization, partial-route repair, key-pool normalization | a real gateway |
+| `plugin.test.js` | module graph loads; schema produces the four routes; adapter and directory registrations receive the expected arguments; status tool answers; the Qwen capacities match the Bedrock model cards; teardown releases everything; no error logs; `BUILD` matches the manifest version | real seam behavior |
+| `errors.test.js` | failure mapping (401/404/429/5xx/plain-text/nested bodies), oversize vs quota heuristics, config normalization, catalogue merge for older profiles, partial-route repair, key-pool normalization | a real gateway |
 | `sse.test.js` | event framing: one payload per blank line, multi-line data, CRLF, comments, frames split across reads, byte-split UTF-8, an unterminated tail, and reader cancellation | gateway framing quirks |
 | `chunks.test.js` | the `StreamChunk` contract: sequential block indices, one open text or reasoning block, the tool-call lifecycle, a forced close on finish, the `{}` arguments default | how the seam consumes the sequence |
-| `convert.test.js` | history translation for all three protocols, tool calls and results, Gemini folding and adjacent merging, tool filtering, and the image/file refusal | how the harness assembles history |
+| `convert.test.js` | history translation for all three message shapes, tool calls and results, Gemini folding and adjacent merging, tool filtering, and the image/file refusal | how the harness assembles history |
 | `wire-chat.test.js` | the Chat Completions request body and reply parser: finish mapping, usage detail, in-band errors | a live gateway |
+| `wire-bedrock.test.js` | the Bedrock Qwen body drops `stop` and `stream_options`, keeps tools and the model id, and parses the façade's chunk stream, including Bedrock tool-use ids | a live gateway |
 | `wire-responses.test.js` | the Responses request body and reply parser: `response.*` events, truncation, failure events | a live gateway |
 | `wire-gemini.test.js` | Gemini protocol: the body carries only documented fields, every reply envelope parses, refusals are classified, one request dispatches through the real adapter | a live gateway |
 | `adapter.test.js` | route and model gates, non-auth statuses are not retried, a 401 body that echoes the key is redacted, header precedence, fetch and mid-stream abort, empty answers, rotation order and TTLs | a broken network |
 | `pool.test.js` | stubbed gateway: failover order, rotation cursor, disabled-model refusal, missing-credential refusal | network behavior |
-| `client.test.js` | loader contract, slot registration and order, controller load/diff/save, catalogue add/remove/edit operations, documented-capacity defaults and their restore action, checkbox auto-save, endpoint lock/unlock, partial-route hydration and repair, credential writes, guarded-service trap, initial render | a real browser |
-| `smoke.mjs` | live text, reasoning, tool call, multi-turn tool history, unknown-model guard; the Responses and Gemini routes with `--all` | failure paths that need a broken gateway |
+| `client.test.js` | loader contract, slot registration and order, controller load/diff/save, catalogue add/remove/edit operations, documented-capacity defaults and their restore action, checkbox auto-save, endpoint lock/unlock, partial-route hydration and repair, missing shipped routes appearing and persisting on first edit, credential writes, guarded-service trap, initial render | a real browser |
+| `smoke.mjs` | live text, reasoning, tool call, multi-turn tool history, unknown-model guard; the Responses, Gemini and Qwen routes with `--all`; Qwen alone with `--qwen` | failure paths that need a broken gateway |
 
 Run them directly or through the manifest:
 
@@ -870,6 +915,7 @@ matrix is a manual, local step before a release, run with your own key:
 
 ```bash
 HKU_TEST_KEY=… node scripts/smoke.mjs --all   # PowerShell: $env:HKU_TEST_KEY = '…'
+HKU_TEST_KEY=… node scripts/smoke.mjs --qwen  # only the AWS Bedrock Qwen route
 ```
 
 If you add a suite, name it `test/<name>.test.js`: the `include` glob in `vitest.config.js`
@@ -912,6 +958,8 @@ and `parse<Protocol>Stream(body, { contentType })`; the latter yields the event 
 from section 7. Then four touch points:
 
 1. one entry each in `PATH_BY_API`, `BODY_BY_API` and `STREAM_BY_API` in `lib/adapter.js`;
+   a protocol that selects the deployment in the path also needs a branch in `endpointFor()`,
+   the way `bedrock-completions` has one;
 2. the `api` union in `lib/config.js` **and** the `API_KINDS` set in `normalizeRoutes`
    (a value missing from the set silently falls back to `openai-responses`);
 3. the `API_LABEL` map in `client.js`, so the route card shows a readable chip;
@@ -956,7 +1004,7 @@ thing the reader can do.
 | Field | Value | Why it matters |
 |---|---|---|
 | `name` | `dsh-hku-llm` | package name; also the `name` in `cordis.patch.yml` |
-| `version` | `1.6.1` | must match `BUILD` in `client.js`; `test/plugin.test.js` enforces it |
+| `version` | `1.7.0` | must match `BUILD` in `client.js`; `test/plugin.test.js` enforces it |
 | `private` | absent | the package is published; a stray `true` blocks `npm publish` |
 | `type` | `module` | everything is ESM |
 | `license`, `author`, `homepage`, `repository`, `bugs` | MIT, contributors, the GitHub URL | what the npm listing links to; relative README images resolve against `repository` |
@@ -1005,8 +1053,9 @@ build is actually loaded. A stale `BUILD` makes bug reports ambiguous.
 
 1. `npm run check` — every suite green. `prepublishOnly` runs the same command, so a red
    tree cannot be published.
-2. `HKU_TEST_KEY=… node scripts/smoke.mjs --all` — every protocol, including the
-   multi-turn tool history case and the Gemini text cases.
+2. `HKU_TEST_KEY=… node scripts/smoke.mjs --all` — every route, including the
+   multi-turn tool history cases, the Gemini text cases and the Qwen text/tool/history
+   cases. Use `--qwen` when only the Bedrock route changed and budget is tight.
 3. Bump `version` and `BUILD` (the plugin check fails when they disagree); update the
    catalogue tables if models changed. The npm badge reads the published version, so no
    README edit is needed for a version bump.
@@ -1077,21 +1126,28 @@ gateway's body and status. That covers 401, 404, 429, 5xx, the oversize 400 and 
 ## 15. Known gaps
 
 - **No image input.** Models declare `input: ['text']`; the harness substitutes
-  placeholders. Projecting images would need a `convert.js` branch and a model capability
-  flag.
+  placeholders. That includes Qwen3 VL, whose Bedrock deployment accepts images but receives
+  none through this adapter. Projecting images would need a `convert.js` branch and a model
+  capability flag.
 - **No function calling on `hku-gemini`.** The gateway refuses every `tools` entry except
   its own `url_context`, so an agent session on that route cannot call tools. Opt in to
   `urlContext` on the route when you want Gemini to fetch URLs itself.
 - **No token streaming on `hku-gemini`.** The operation is documented as a single
   response, so the answer arrives in one chunk after the whole completion. The parser would
   accept an SSE reply if the gateway ever sent one.
-- **Context windows are the panel's numbers, output caps are not.** The Model Information
-  panel advertises a context window per family (see `lib/models.js`) but no output ceiling,
-  so `maxTokens` keeps the per-protocol guess (16k, or 64k on Gemini). Retune a model on the
-  settings page if the gateway caps lower.
-- **Two panel families are not shipped.** AWS Bedrock's Qwen models and Z.ai's GLM-5.2 have
-  no verified Chat-Completions or Responses prefix on this gateway, so the catalogue omits
-  them even though the panel lists a capacity for each.
+- **No stop sequences on `hku-qwen`.** The AWS Bedrock façade answers `500 Internal server
+  error` when a body carries `stop`, so the adapter drops the field instead of failing the
+  turn. A model stops on its own, hits the output cap, or is steered by the prompt.
+- **No reasoning levels on `hku-qwen`.** The façade accepts `reasoning_effort` but returns no
+  trace for the shipped deployments, so the catalogue declares no levels. The parser would
+  surface a `reasoning_content` delta if one ever arrived.
+- **Context windows are documented defaults, not live limits.** The Model Information panel
+  advertises a context window per family (see `lib/models.js`) and no output ceiling, so the
+  OpenAI-compatible and Gemini caps keep the per-protocol guess (16k, or 64k on Gemini). The
+  Qwen entries use the Amazon Bedrock model cards instead, which publish both numbers.
+  Retune a model on the settings page if the gateway caps lower.
+- **Z.ai's GLM-5.2 is not shipped.** It has no verified Chat-Completions or Responses prefix
+  on this gateway, so the catalogue omits it even though the panel lists a capacity.
 - **The Gemini success path is fixture-tested only.** The endpoint, the `api-key` header and
   the documented body were verified live, but no successful reply could be observed at the
   time of writing: the account answered `Insufficient token.` (mapped to `QUOTA`) on every

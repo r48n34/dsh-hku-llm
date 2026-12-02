@@ -167,8 +167,22 @@ describe('adapter registration', () => {
     expect(mount().calls.adapters).toHaveLength(1)
   })
 
-  it('registers the three shipped routes in catalogue order', () => {
-    expect(mount().registration.providers).toEqual(['hku-responses', 'hku-chat', 'hku-gemini'])
+  it('registers the four shipped routes in catalogue order', () => {
+    expect(mount().registration.providers).toEqual(['hku-responses', 'hku-chat', 'hku-gemini', 'hku-qwen'])
+  })
+
+  it('registers a shipped route the stored profile predates', () => {
+    // The shape a 1.6.x profile stores: only the three routes that shipped then.
+    const older = Config({
+      providers: {
+        'hku-responses': { models: [] },
+        'hku-chat': { models: [] },
+        'hku-gemini': { models: [] },
+      },
+    })
+    const mounted = mount(older)
+    expect(mounted.registration.providers).toEqual(['hku-responses', 'hku-chat', 'hku-gemini', 'hku-qwen'])
+    expect(mounted.directory.map(entry => entry.provider)).toContain('hku-qwen')
   })
 
   it('registers an adapter that can stream', () => {
@@ -185,15 +199,20 @@ describe('adapter registration', () => {
 })
 
 describe('the configurable-provider directory', () => {
-  it('declares all three routes to Settings', () => {
-    expect(mount().directory).toHaveLength(3)
+  it('declares all four routes to Settings', () => {
+    expect(mount().directory).toHaveLength(4)
   })
 
   it('declares the routes under their catalogue ids', () => {
-    expect(mount().directory.map(entry => entry.provider)).toEqual(['hku-responses', 'hku-chat', 'hku-gemini'])
+    expect(mount().directory.map(entry => entry.provider)).toEqual([
+      'hku-responses',
+      'hku-chat',
+      'hku-gemini',
+      'hku-qwen',
+    ])
   })
 
-  it.each(['hku-responses', 'hku-chat', 'hku-gemini'])(
+  it.each(['hku-responses', 'hku-chat', 'hku-gemini', 'hku-qwen'])(
     'declares %s with its settings path and credential reference',
     routeId => {
       const entry = mount().directory.find(candidate => candidate.provider === routeId)
@@ -230,6 +249,42 @@ describe('the shipped catalogue', () => {
   )
 })
 
+/**
+ * Qwen capacities come from the Amazon Bedrock model cards rather than the
+ * GenAI panel, which publishes no capacity for that family. Values are
+ * `[contextWindow, maxTokens]`.
+ */
+const QWEN_CAPACITY = {
+  'qwen3-32b': [32768, 8192],
+  'qwen3-235b-a22b-2507': [262144, 8192],
+  'qwen3-next-80b-a3b': [262144, 8192],
+  'qwen3-coder-30b-a3b': [262144, 16000],
+  'qwen3-coder-480b-a35b': [262144, 16000],
+  'qwen3-coder-next': [262144, 16000],
+  'qwen3-vl-235b-a22b': [262144, 8192],
+}
+
+describe('the shipped Qwen catalogue', () => {
+  it('ships the seven deployments the portal publishes', () => {
+    expect(DEFAULT_PROVIDERS['hku-qwen'].models.map(model => model.id)).toEqual(Object.keys(QWEN_CAPACITY))
+  })
+
+  it.each(Object.entries(QWEN_CAPACITY))('ships %s at its Bedrock capacities', (id, [contextWindow, maxTokens]) => {
+    const model = DEFAULT_PROVIDERS['hku-qwen'].models.find(candidate => candidate.id === id)
+    expect(model, `hku-qwen does not ship ${id}`).toBeDefined()
+    if (!model) return
+    expect(model.contextWindow).toBe(contextWindow)
+    expect(model.maxTokens).toBe(maxTokens)
+    expect(model.input).toEqual(['text'])
+  })
+
+  it('declares no reasoning levels, because the façade returns no trace', () => {
+    for (const model of DEFAULT_PROVIDERS['hku-qwen'].models) {
+      expect(model.reasoningEfforts).toBeUndefined()
+    }
+  })
+})
+
 describe('the status tool', () => {
   it('registers exactly one tool', () => {
     expect(mount().calls.tools).toHaveLength(1)
@@ -247,8 +302,8 @@ describe('the status tool', () => {
     const { tool } = mount()
     const status = JSON.parse(await tool.execute({ action: 'status' }, { signal: new AbortController().signal }))
 
-    expect(status.routeCount).toBe(3)
-    expect(status.routes).toHaveLength(3)
+    expect(status.routeCount).toBe(4)
+    expect(status.routes).toHaveLength(4)
     expect(status.adapterRegistered).toBe(true)
     for (const route of status.routes) {
       for (const entry of route.credentials) {
@@ -256,7 +311,7 @@ describe('the status tool', () => {
       }
       expect(route.models.enabled.length, `${route.provider} enabled models`).toBeGreaterThan(0)
     }
-    expect(status.settingsRows).toEqual(['hku-responses', 'hku-chat', 'hku-gemini'])
+    expect(status.settingsRows).toEqual(['hku-responses', 'hku-chat', 'hku-gemini', 'hku-qwen'])
   })
 
   it('answers `test` with one probe through the adapter', async () => {

@@ -63,7 +63,7 @@
       <text x="362" y="223" fill="#7fa5ad" font-size="11">routes · key pool · failover</text>
 
       <rect x="348" y="240" width="272" height="50" rx="9" fill="#0d2a37" stroke="#1f4a55"/>
-      <text x="362" y="262" fill="#e2f2f2" font-size="13" font-weight="600">wire/chat · responses · gemini</text>
+      <text x="362" y="262" fill="#e2f2f2" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="12" font-weight="600">wire/chat · bedrock · responses · gemini</text>
       <text x="362" y="279" fill="#7fa5ad" font-size="11">body in, protocol events out</text>
 
       <rect x="348" y="296" width="272" height="50" rx="9" fill="#0d2a37" stroke="#1f4a55"/>
@@ -92,29 +92,33 @@
     <text x="700" y="168" fill="#8ff0d8" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">api.hku.hk</text>
 
     <g font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif">
-      <rect x="700" y="184" width="240" height="50" rx="9" fill="#0c2233" stroke="#20394b"/>
-      <text x="712" y="205" fill="#eaf7f4" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">/openai/v1/responses</text>
-      <text x="712" y="222" fill="#7f9fae" font-size="10.5">OpenAI Responses · SSE</text>
+      <rect x="700" y="184" width="240" height="42" rx="9" fill="#0c2233" stroke="#20394b"/>
+      <text x="712" y="202" fill="#eaf7f4" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">/openai/v1/responses</text>
+      <text x="712" y="217" fill="#7f9fae" font-size="10.5">OpenAI Responses · SSE</text>
 
-      <rect x="700" y="242" width="240" height="50" rx="9" fill="#0c2233" stroke="#20394b"/>
-      <text x="712" y="263" fill="#eaf7f4" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">/deepseek/models/chat/completions</text>
-      <text x="712" y="280" fill="#7f9fae" font-size="10.5">Chat Completions · deltas</text>
+      <rect x="700" y="232" width="240" height="42" rx="9" fill="#0c2233" stroke="#20394b"/>
+      <text x="712" y="250" fill="#eaf7f4" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">/deepseek/models/chat/completions</text>
+      <text x="712" y="265" fill="#7f9fae" font-size="10.5">Chat Completions · deltas</text>
 
-      <rect x="700" y="300" width="240" height="50" rx="9" fill="#0c2233" stroke="#20394b"/>
-      <text x="712" y="321" fill="#eaf7f4" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">/vertexai-gemini/chat/completions</text>
-      <text x="712" y="338" fill="#7f9fae" font-size="10.5">Gemini Chat · one JSON document</text>
+      <rect x="700" y="280" width="240" height="42" rx="9" fill="#0c2233" stroke="#20394b"/>
+      <text x="712" y="298" fill="#eaf7f4" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">/vertexai-gemini/chat/completions</text>
+      <text x="712" y="313" fill="#7f9fae" font-size="10.5">Gemini Chat · one JSON document</text>
 
-      <rect x="700" y="358" width="240" height="46" rx="9" fill="#12303a" stroke="#2c5b55"/>
-      <text x="712" y="376" fill="#7ef0d4" font-size="9.5" letter-spacing="1.1">AUTH</text>
-      <text x="712" y="393" fill="#d8f2ea" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">api-key: &lt;credential&gt;</text>
+      <rect x="700" y="328" width="240" height="42" rx="9" fill="#0c2233" stroke="#20394b"/>
+      <text x="712" y="346" fill="#eaf7f4" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="9">/bedrock/model/{id}/chat/completions</text>
+      <text x="712" y="361" fill="#7f9fae" font-size="10.5">AWS Bedrock Qwen · Chat · SSE</text>
 
-      <rect x="700" y="412" width="240" height="46" rx="9" fill="#1a2a33" stroke="#3c4f5a"/>
-      <text x="712" y="430" fill="#9fb3bd" font-size="9.5" letter-spacing="1.1">LIMITS</text>
-      <text x="712" y="447" fill="#c9d8dd" font-size="10">2 MiB body · 500 has activityId</text>
+      <rect x="700" y="376" width="240" height="42" rx="9" fill="#12303a" stroke="#2c5b55"/>
+      <text x="712" y="394" fill="#7ef0d4" font-size="9.5" letter-spacing="1.1">AUTH</text>
+      <text x="712" y="409" fill="#d8f2ea" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">api-key: &lt;credential&gt;</text>
+
+      <rect x="700" y="424" width="240" height="42" rx="9" fill="#1a2a33" stroke="#3c4f5a"/>
+      <text x="712" y="442" fill="#9fb3bd" font-size="9.5" letter-spacing="1.1">LIMITS</text>
+      <text x="712" y="457" fill="#c9d8dd" font-size="10">2 MiB body · 500 has activityId</text>
     </g>
 
-    <text x="700" y="478" fill="#7f9fae" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="10.5">Text-only. No /models listing,</text>
-    <text x="700" y="494" fill="#7f9fae" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="10.5">so the catalogue is configuration.</text>
+    <text x="700" y="484" fill="#7f9fae" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="10.5">Text-only. No /models listing,</text>
+    <text x="700" y="500" fill="#7f9fae" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="10.5">so the catalogue is configuration.</text>
 
     <!-- flows -->
     <path d="M284 300h44" stroke="#7ba9bf" stroke-width="1.4" marker-end="url(#arrow)"/>

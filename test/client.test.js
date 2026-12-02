@@ -83,6 +83,29 @@ const DAMAGED_VALUE = {
   providers: { 'hku-gemini': { models: [{ id: 'gemini-4-carbon', enabled: true }] } },
 }
 
+/** A profile that already stores the AWS Bedrock route the catalogue ships. */
+const QWEN_VALUE = {
+  enabled: true,
+  providers: {
+    'hku-qwen': {
+      displayName: 'HKU Qwen (Chat Completions)',
+      api: 'bedrock-completions',
+      baseURL: 'https://api.hku.hk/bedrock',
+      apiKeyEnv: 'HKU_OPENAI_API_KEY',
+      models: [
+        {
+          id: 'qwen3-32b',
+          name: 'Qwen3 32B',
+          enabled: true,
+          contextWindow: 32768,
+          maxTokens: 8192,
+          input: ['text'],
+        },
+      ],
+    },
+  },
+}
+
 const EXTRA_KEY_REFS = ['HKU_TEST_REF_2', 'HKU_TEST_REF_3']
 
 /**
@@ -360,6 +383,24 @@ const desiredState = (snapshot, options = {}) => ({
   },
 })
 
+/** Every loaded route, the way the component builds its desired state. */
+const allRoutesDesired = snapshot => ({
+  enabled: true,
+  routes: Object.fromEntries(
+    snapshot.routes.map(route => [
+      route.id,
+      {
+        displayName: route.displayName,
+        baseURL: route.baseURL,
+        api: route.api,
+        apiKeyEnv: route.apiKeyEnv,
+        models: route.models.map(model => modelDraft(model)),
+        extraRefs: [...route.extraRefs],
+      },
+    ]),
+  ),
+})
+
 /** Rename a model, retune it, add one and remove another in one catalogue. */
 function editedCatalogue(snapshot) {
   const models = snapshot.routes[0].models.map(model => modelDraft(model))
@@ -632,10 +673,45 @@ describe('loading the stored namespace', () => {
     expect(world.snapshot).toMatchObject({ available: true, enabled: true })
   })
 
-  it('reads the one stored route with its two models', async () => {
+  it('reads the stored route first and appends the shipped routes the profile predates', async () => {
     const world = await fixtureWorld()
-    expect(world.snapshot.routes).toHaveLength(1)
+    expect(world.snapshot.routes.map(route => route.id)).toEqual([
+      'hku-chat',
+      'hku-responses',
+      'hku-gemini',
+      'hku-qwen',
+    ])
     expect(world.snapshot.routes[0].models).toHaveLength(2)
+  })
+
+  it('appends Qwen to the three routes a 1.6.x profile stores', async () => {
+    const older = {
+      enabled: true,
+      providers: {
+        'hku-responses': { models: [] },
+        'hku-chat': { models: [] },
+        'hku-gemini': { models: [] },
+      },
+    }
+    const world = await fixtureWorld({ value: older })
+    expect(world.snapshot.routes.map(route => route.id)).toEqual([
+      'hku-responses',
+      'hku-chat',
+      'hku-gemini',
+      'hku-qwen',
+    ])
+    expect(world.snapshot.routes.at(-1).models).toHaveLength(7)
+  })
+
+  it('offers the Qwen route with its catalogue models before the profile stores it', async () => {
+    const world = await fixtureWorld()
+    const qwen = world.snapshot.routes.find(route => route.id === 'hku-qwen')
+    expect(qwen).toMatchObject({
+      api: 'bedrock-completions',
+      baseURL: 'https://api.hku.hk/bedrock',
+      missing: true,
+    })
+    expect(qwen.models.map(model => model.id)).toHaveLength(7)
   })
 
   it('keeps the per-model enabled flag', async () => {
@@ -651,17 +727,23 @@ describe('loading the stored namespace', () => {
   it('resolves the primary reference and the extra references into key slots', async () => {
     const world = await fixtureWorld()
     expect(world.snapshot.routes[0].extraRefs).toEqual(['HKU_TEST_REF_2'])
-    expect(world.snapshot.keys.map(entry => entry.ref)).toEqual(['HKU_TEST_REF', 'HKU_TEST_REF_2'])
+    expect(world.snapshot.keys.map(entry => entry.ref)).toEqual([
+      'HKU_TEST_REF',
+      'HKU_TEST_REF_2',
+      'HKU_OPENAI_API_KEY',
+    ])
   })
 
   it('reports every key slot as configured', async () => {
     const world = await fixtureWorld()
-    expect(world.snapshot.keys.map(entry => entry.configured)).toEqual([true, true])
+    expect(world.snapshot.keys.map(entry => entry.configured)).toEqual([true, true, true])
   })
 
   it('marks the extra reference removable and the primary one not', async () => {
     const world = await fixtureWorld()
-    expect(world.snapshot.keys.map(entry => entry.removable)).toEqual([false, true])
+    // The merged shipped routes add the default HKU_OPENAI_API_KEY reference; it is
+    // a primary reference for them, so it is not removable either.
+    expect(world.snapshot.keys.map(entry => entry.removable)).toEqual([false, true, false])
   })
 })
 
@@ -671,6 +753,47 @@ describe('a save the page had nothing to change in', () => {
     const wrote = await world.controller.save(desiredState(world.snapshot))
     expect(wrote).toBe(false)
     expect(world.calls.updates).toEqual([])
+  })
+
+  it('does not materialize the routes a plugin upgrade added', async () => {
+    // The Web profile stores three routes; the fourth comes from the catalogue.
+    // Opening and saving must not write it until the user edits it.
+    const world = await fixtureWorld()
+    const wrote = await world.controller.save(allRoutesDesired(world.snapshot))
+    expect(wrote).toBe(false)
+    expect(world.calls.updates).toEqual([])
+  })
+})
+
+describe('a route added by a plugin upgrade', () => {
+  /** The desired state with one Qwen model switched off. */
+  const qwenToggle = snapshot => {
+    const desired = allRoutesDesired(snapshot)
+    desired.routes['hku-qwen'].models[0].enabled = false
+    return desired
+  }
+
+  it('persists the complete Qwen catalogue on the first edit', async () => {
+    const world = await fixtureWorld()
+    const wrote = await world.controller.save(qwenToggle(world.snapshot))
+
+    expect(wrote).toBe(true)
+    const patch = lastRoutePatch(world, 'hku-qwen')
+    expect(patch.models).toHaveLength(7)
+    expect(patch.models[0]).toMatchObject({ id: 'qwen3-32b', enabled: false })
+  })
+
+  it('writes only the model list, so the catalogue still supplies the endpoint', async () => {
+    const world = await fixtureWorld()
+    await world.controller.save(qwenToggle(world.snapshot))
+    expect(Object.keys(lastRoutePatch(world, 'hku-qwen'))).toEqual(['models'])
+  })
+
+  it('treats the route as stored after that write', async () => {
+    const world = await fixtureWorld()
+    const desired = qwenToggle(world.snapshot)
+    await world.controller.save(desired)
+    expect(await world.controller.save(desired)).toBe(false)
   })
 })
 
@@ -794,6 +917,30 @@ describe("a profile that lost a route object's fields", () => {
   })
 })
 
+describe('a profile with the Bedrock route', () => {
+  it('loads the Qwen route with the endpoint and protocol the catalogue declares', async () => {
+    const world = await fixtureWorld({ value: QWEN_VALUE })
+    expect(world.snapshot.routes[0]).toMatchObject({
+      id: 'hku-qwen',
+      displayName: 'HKU Qwen (Chat Completions)',
+      baseURL: 'https://api.hku.hk/bedrock',
+      api: 'bedrock-completions',
+    })
+  })
+
+  it('keeps the Qwen capacities the catalogue ships on the model row', async () => {
+    const world = await fixtureWorld({ value: QWEN_VALUE })
+    expect(world.snapshot.routes[0].models[0].raw).toMatchObject({ contextWindow: 32768, maxTokens: 8192 })
+  })
+
+  it('shows a readable protocol label for the Bedrock protocol', async () => {
+    const page = await mountPage({ value: QWEN_VALUE })
+    const protocolChip = collectNodes(page.tree).find(node => node.props?.title === 'bedrock-completions')
+    expect(protocolChip).toBeDefined()
+    expect(protocolChip.children).toContain('Bedrock Chat')
+  })
+})
+
 describe('credential writes', () => {
   it('stores a key under its credential reference', async () => {
     const { calls } = await credentialWrites()
@@ -826,7 +973,10 @@ describe('the rendered section', () => {
 
   it('offers the master switch and one checkbox per model', async () => {
     const page = await mountPage()
-    expect(collectInputs(page.tree).filter(input => input.props.type === 'checkbox')).toHaveLength(3)
+    const snapshot = await page.world.load()
+    const modelCount = snapshot.routes.reduce((total, route) => total + route.models.length, 0)
+    expect(modelCount).toBe(29)
+    expect(collectInputs(page.tree).filter(input => input.props.type === 'checkbox')).toHaveLength(modelCount + 1)
   })
 
   it('shows the stored route name in its input', async () => {
@@ -845,8 +995,10 @@ describe('the rendered section', () => {
 
   it('renders one id input and one label input per model', async () => {
     const page = await mountPage()
-    expect(inputsByLabel(page.tree, 'Model id')).toHaveLength(2)
-    expect(inputsByLabel(page.tree, 'Label')).toHaveLength(2)
+    const snapshot = await page.world.load()
+    const modelCount = snapshot.routes.reduce((total, route) => total + route.models.length, 0)
+    expect(inputsByLabel(page.tree, 'Model id')).toHaveLength(modelCount)
+    expect(inputsByLabel(page.tree, 'Label')).toHaveLength(modelCount)
   })
 
   it('renders the model the profile disables as unchecked', async () => {
@@ -888,7 +1040,8 @@ describe('a model checkbox click', () => {
   it('re-renders the toggled model as checked', async () => {
     const { page } = await toggledModelPage()
     rerender(page)
-    expect(modelCheckboxes(page.tree).map(input => input.props.checked)).toEqual([true, true])
+    // The stored hku-chat route renders first, so its two models are the first two.
+    expect(modelCheckboxes(page.tree).slice(0, 2).map(input => input.props.checked)).toEqual([true, true])
   })
 })
 
@@ -911,8 +1064,10 @@ describe('adding a model', () => {
 
   it('appends a row with an empty model id', async () => {
     const page = await pageWithAddedModel()
+    const snapshot = await page.world.load()
+    const modelCount = snapshot.routes.reduce((total, route) => total + route.models.length, 0)
     const ids = inputsByLabel(page.tree, 'Model id').map(input => input.props.value)
-    expect(ids).toHaveLength(3)
+    expect(ids).toHaveLength(modelCount + 1)
     expect(ids).toContain('')
   })
 

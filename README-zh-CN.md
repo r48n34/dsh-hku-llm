@@ -8,14 +8,14 @@
 
 <div align="center">
   <a href="https://www.npmjs.com/package/dsh-hku-llm"><img src="https://img.shields.io/npm/v/dsh-hku-llm?style=flat-square&color=cb3837" alt="npm 上的 dsh-hku-llm"></a>
-  <img src="https://img.shields.io/badge/models-25%20in%203%20routes-0d2b4b?style=flat-square" alt="3 条路由中共 25 个模型">
+  <img src="https://img.shields.io/badge/models-32%20in%204%20routes-0d2b4b?style=flat-square" alt="4 条路由中共 32 个模型">
   <img src="https://img.shields.io/badge/DeepSeek%20Harness-%E2%89%A5%200.2.0-0f7a6a?style=flat-square" alt="DeepSeek Harness 0.2.0 或更高版本">
   <img src="https://img.shields.io/badge/license-MIT-555555?style=flat-square" alt="MIT 许可证">
 </div>
 
 <p align="center">
   <strong>在 DeepSeek Harness 中使用 HKU GenAI 开发者门户的模型，并发送 HKU 真正接受的请求头。</strong><br>
-  <sub>OpenAI Responses、Chat Completions 与 Gemini · 轮换密钥池 · 可编辑的模型目录 · 一个设置页面</sub>
+  <sub>OpenAI Responses、Chat Completions、Gemini 与 AWS Bedrock Qwen · 轮换密钥池 · 可编辑的模型目录 · 一个设置页面</sub>
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ HKU 网关使用 **`api-key` 请求头**认证，而不是 `Authorization: Beare
 401 Access denied due to missing subscription key.
 ```
 
-本插件为网关提供的三种协议注册了自己的适配器，因此请求头正确，模型的表现与任何其他
+本插件为网关提供的四种端点形态注册了自己的适配器，因此请求头正确，模型的表现与任何其他
 DSH 模型一样。
 
 | 路由 | 协议 | 端点 |
@@ -53,9 +53,11 @@ DSH 模型一样。
 | `hku-chat` | Chat Completions | `https://api.hku.hk/deepseek/models` |
 | `hku-responses` | Responses | `https://api.hku.hk/openai/v1` |
 | `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` |
+| `hku-qwen` | Bedrock Chat Completions | `https://api.hku.hk/bedrock` |
 
-OpenAI 前缀只提供 Responses，而 Gemini 除自带的 `url_context` 外会拒绝任何工具 —— 详见
-[已知限制](#已知限制)。订阅之外的模型返回 `500` 而不是 `404`，所以用不到的就关掉。
+OpenAI 前缀只提供 Responses，Gemini 除自带的 `url_context` 外会拒绝任何工具，而 Bedrock
+Qwen 前缀把模型放在路径中 —— 详见[已知限制](#已知限制)。订阅之外的模型返回 `500` 而不是
+`404`，所以用不到的就关掉。
 
 ## 安装
 
@@ -96,8 +98,8 @@ dsh plugin --profile desktop add dsh-hku-llm
 {
   "plugin": "dsh-hku-llm",
   "adapterRegistered": true,
-  "routeCount": 3,
-  "settingsRows": ["hku-responses", "hku-chat", "hku-gemini"],
+  "routeCount": 4,
+  "settingsRows": ["hku-responses", "hku-chat", "hku-gemini", "hku-qwen"],
   "routes": [
     {
       "provider": "hku-chat",
@@ -140,7 +142,7 @@ dsh plugin --profile desktop add dsh-hku-llm
 
 | | |
 |---|---|
-| **三种协议，一个选择器** | 每个 HKU 前缀都会变成普通的 DSH 提供方：同一个输入框、同一个选择器、同一个设置页。工具调用与流式输出仍取决于具体线路。 |
+| **四条路由，一个选择器** | 每个 HKU 前缀都会变成普通的 DSH 提供方：同一个输入框、同一个选择器、同一个设置页。工具调用与流式输出仍取决于具体线路。 |
 | **可故障转移的密钥池** | 请求会在所有已配置的密钥之间轮换；被网关拒绝的密钥会在第一个数据块到来之前就被跳过，因此故障转移绝不会重复输出答案。 |
 | **按模型开关** | 目录中的任何模型都可以从选择器中隐藏并拒绝请求，无需编辑文件。目录本身永远不会被破坏。 |
 | **属于你的模型目录** | 重命名模型、修改网关 id、调整上下文窗口或输出上限、声明推理等级、添加内置目录中缺少的模型，或删除从不使用的模型 —— 全部在设置页面上完成。 |
@@ -170,16 +172,21 @@ dsh plugin --profile desktop add dsh-hku-llm
 ## 模型目录
 
 上下文窗口转录自 GenAI 应用的 **Model Information** 面板（*Model Information → Text
-Models*），因此按模型系列区分，而不是沿用整个网关的统一默认值：
+Models*），Qwen 系列除外 —— 面板不覆盖它们，因此这些条目取自 Amazon Bedrock 的模型卡。
+容量按模型系列区分，而不是沿用整个网关的统一默认值：
 
-| 面板上下文 | 声明的 `contextWindow` | 模型 |
+| 公布的上下文 | 声明的 `contextWindow` | 模型 |
 |---|---|---|
 | 128k | 128000 | DeepSeek V3.2、`o4-mini` |
 | 400k | 400000 | GPT-5 nano、GPT-5 mini、GPT-5.1、GPT-5.3 codex |
 | 1M | 1048576 | GPT-4.1 系列、GPT-5.4、GPT-5.5、GPT-6 系列、DeepSeek V4 系列、Kimi K3.1 Pro、全部 Gemini 部署 |
+| 32K | 32768 | `qwen3-32b` |
+| 256K | 262144 | 其余所有 Qwen 部署 |
 
 面板不公布输出上限，因此 `maxTokens` 沿用按协议设定的值：`hku-chat` 与 `hku-responses`
-为 16k，`hku-gemini` 为 64k。声明真实的上下文窗口，长会话才不会过早触发压缩；如果实际
+为 16k，`hku-gemini` 为 64k。Bedrock 的模型卡确实公布了上限，所以 Qwen 中
+`qwen3-32b`、`qwen3-235b-a22b-2507`、`qwen3-next-80b-a3b` 与 `qwen3-vl-235b-a22b` 为
+8k，三个 Coder 部署为 16k。声明真实的上下文窗口，长会话才不会过早触发压缩；如果实际
 网关的上限更低，请在设置页面上单独调整该模型。
 
 ### `hku-chat` — Chat Completions
@@ -222,10 +229,32 @@ Models*），因此按模型系列区分，而不是沿用整个网关的统一�
 | `gemini-4-carbon` | Gemini 4 Carbon | 1M | — |
 | `gemini-4-hydrogen` | Gemini 4 Hydrogen | 1M | — |
 
+### `hku-qwen` — AWS Bedrock Qwen
+
+| 模型 id | 标签 | 上下文 | 输出上限 | 推理等级 |
+|---|---|---|---|---|
+| `qwen3-32b` | Qwen3 32B | 32K | 8k | — |
+| `qwen3-235b-a22b-2507` | Qwen3 235B A22B (2507) | 256K | 8k | — |
+| `qwen3-next-80b-a3b` | Qwen3 Next 80B A3B | 256K | 8k | — |
+| `qwen3-coder-30b-a3b` | Qwen3 Coder 30B A3B | 256K | 16k | — |
+| `qwen3-coder-480b-a35b` | Qwen3 Coder 480B A35B | 256K | 16k | — |
+| `qwen3-coder-next` | Qwen3 Coder Next | 256K | 16k | — |
+| `qwen3-vl-235b-a22b` | Qwen3 VL 235B A22B | 256K | 8k | — |
+
+这条路由与 `hku-chat` 使用相同的 Chat Completions 请求体与响应，只是把部署放在路径中 ——
+`https://api.hku.hk/bedrock/model/{deployment-id}/chat/completions`。工具调用、流式输出与
+用量统计都可用，门户对每个部署的限流为每分钟 60 次请求。有两点不同值得注意：
+
+- **不发送停止序列。** 请求体带有 `stop` 时，Bedrock 门面会返回 `500 Internal server
+  error`，因此适配器会丢弃该字段，而不是让整轮失败。
+- **没有推理等级。** 门面接受 `reasoning_effort`，但对这些部署不返回思考过程，因此选择器
+  不提供任何等级。Qwen3 VL 在 Bedrock 上支持图像，但本适配器不投射图片，所以该条目与其
+  他模型一样仅支持文本。
+
 OpenAI 的推理模型默认使用 `medium`。DeepSeek 条目声明了 `high` 与 `max`，但本身不带默认
 值，因此在你选定等级之前，生效的是网关自己的默认设置；完全没有推理等级的模型从不发送
-推理字段。Gemini 在这个操作上不提供任何推理开关，因此也不声明任何等级 —— 如果该部署返回
-了思考过程，它仍会以推理内容的形式到达。
+推理字段。Gemini 与 Qwen 在这些操作上都不提供推理开关，因此也不声明任何等级 —— 如果该
+部署返回了思考过程，它仍会以推理内容的形式到达。
 
 Gemini 服务在它单独的 **Generate Content** 操作下还列出了四个图像部署
 （`gemini-2.5-flash-image`、`gemini-3-pro-image`、`gemini-3.1-flash-image`、
@@ -237,7 +266,7 @@ Gemini 服务在它单独的 **Generate Content** 操作下还列出了四个图
 
 - **接缝归 Host 所有。** Agent 循环、LLM 注册表、凭据存储和设置 Remote 都是
   DeepSeek Harness 的服务；插件只向它们注册，不保留其中任何状态。
-- **一个适配器，三种协议。** `lib/wire/` 为每种协议构建请求体并解析数据流；适配器和
+- **一个适配器，四条路由。** `lib/wire/` 为每种协议构建请求体并解析数据流；适配器和
   数据块组装器从不按协议分支。
 - **凭据按请求解析。** 每一轮都会通过凭据接缝读取 `apiKeyEnv`，因此新增或轮换密钥
   无需重启。
@@ -256,7 +285,8 @@ Gemini 服务在它单独的 **Generate Content** 操作下还列出了四个图
     providers:
       hku-chat:
         displayName: HKU Chat (Chat Completions)
-        api: openai-completions          # 或 openai-responses、gemini-completions
+        api: openai-completions          # 或 openai-responses、gemini-completions、
+                                         # bedrock-completions
         baseURL: https://api.hku.hk/deepseek/models
         apiKeyEnv: HKU_OPENAI_API_KEY
         headers: {}                      # 额外的部署请求头；api-key 始终优先
@@ -277,7 +307,23 @@ Gemini 服务在它单独的 **Generate Content** 操作下还列出了四个图
           - id: gemini-2.5-flash
             contextWindow: 1048576
             maxTokens: 65536
+      hku-qwen:
+        displayName: HKU Qwen (Chat Completions)
+        api: bedrock-completions         # 模型 id 会进入路径
+        baseURL: https://api.hku.hk/bedrock
+        models:
+          - id: qwen3-32b
+            contextWindow: 32768
+            maxTokens: 8192
 ```
+
+`bedrock-completions` 会构建 `<baseURL>/model/<model>/chat/completions`，并且从不转发
+`stop`；除此之外请求体就是普通的 Chat Completions。
+
+`providers` 表是**随附目录之上的一层覆盖**，而不是对目录的替换。没有列出的路由 id 仍会从
+目录提供，因此新增路由的插件升级（例如 1.7.0 新增的 `hku-qwen`）无需清空配置就会出现。
+随附路由只有在你第一次编辑它的某个字段时才会写入你的配置。升级后请重启一次 DSH，新路由
+才会同时到达 Host 与浏览器两半。
 
 `reasoningEfforts` 把可选的等级映射为网关实际接收的字符串；`off`（或缺失的等级）不发送
 任何内容。`enabled: false` 会撤下每条路由，但插件仍保持挂载。
@@ -288,7 +334,8 @@ Gemini 服务在它单独的 **Generate Content** 操作下还列出了四个图
 的工具集。
 
 添加厂商路由只是一次配置编辑：把 `baseURL` 指向任意 OpenAI 兼容前缀，并列出它的模型。
-适配器会根据 `api` 追加 `/responses` 或 `/chat/completions`。
+适配器会根据 `api` 追加 `/responses`、`/chat/completions`，或在 `bedrock-completions`
+下追加 `/model/<model>/chat/completions`。
 
 ## 模型与开关
 
@@ -311,8 +358,9 @@ models:
 
 两个容量字段随时可改，目录随附的数值只是默认值：
 
-- **上下文窗口** 的初始值是 Model Information 面板对该模型公布的数字，**输出上限** 则按
-  协议取默认值（16k，Gemini 为 64k）。
+- **上下文窗口** 的初始值是 Model Information 面板（Qwen 则为 Bedrock 模型卡）对该模型
+  公布的数字，**输出上限** 则按协议取默认值（16k，Gemini 为 64k，Qwen 按模型卡为 8k 或
+  16k）。
 - 改动其中任一字段后，该行会显示 *公布的默认值：…* 以及 **恢复默认** 动作，点击即写回
   随附的数值。未改动的行在保存时完全不会写入。
 - **添加模型** 新增的行会随你输入的模型 id 自动套用公布的容量；一旦你手工改过容量，该行
@@ -448,17 +496,21 @@ HKU 边缘节点会拒绝超过约 2 MiB 的请求体，并把它报告为一个
 ## 已知限制
 
 - **仅支持文本。** 所有内置模型都声明 `input: [text]`，因此 harness 会把图片替换为
-  确定的占位符，而不是直接失败。图片投影尚未实现，Gemini 的图像部署也不例外；把某个
-  模型改成接受 `image` 输入会绕过这一替换，并以 `UNSUPPORTED_CONTENT` 失败。
+  确定的占位符，而不是直接失败。图片投影尚未实现，Gemini 的图像部署与支持视觉的
+  `qwen3-vl-235b-a22b` 也不例外；把某个模型改成接受 `image` 输入会绕过这一替换，并以
+  `UNSUPPORTED_CONTENT` 失败。
 - **Gemini 路由不支持函数调用。** 它的 Chat Completions 操作会拒绝除 `url_context`
   以外的任何 `tools` 条目，因此在 `hku-gemini` 上的 agent 轮次无法调用工具。需要工具的
-  工作请改用 `hku-chat` 或 `hku-responses`；`urlContext: true` 是唯一的例外，可让 Gemini
-  自行抓取 URL。
+  工作请改用 `hku-chat`、`hku-responses` 或 `hku-qwen`；`urlContext: true` 是唯一的例外，
+  可让 Gemini 自行抓取 URL。
 - **Gemini 一次性给出完整回答。** 该操作在文档中被描述为单次响应，因此文本会在补全完成
   时到达，而不是逐个 token 流式输出。
-- **上下文窗口取自门户的数字，输出上限则不是。** Model Information 面板按模型系列给出
-  上下文窗口，目录照此声明；但它不公布输出上限，因此 `maxTokens` 仍按协议估算。如果某个
-  部署实际上限更低，请在设置页面上重新调整。
+- **Qwen 路由不发送停止序列。** 请求体带有 `stop` 时 Bedrock 门面会返回 `500 Internal
+  server error`，因此适配器会丢弃该字段。模型会自行停止、触达输出上限，或按提示词停住。
+- **上下文窗口是公布的默认值；OpenAI 与 Gemini 的输出上限则不是。** Model Information
+  面板按模型系列给出上下文窗口，目录照此声明；但它不公布输出上限，因此 `maxTokens` 仍按
+  协议估算。Qwen 条目改用 Amazon Bedrock 的模型卡，两个数字都是公布的。如果某个部署
+  实际上限更低，请在设置页面上重新调整。
 - **没有模型发现。** 网关不提供 `/models` 列表；目录完全由配置决定。网关日后新增的
   模型可用 **添加模型** 手动录入。
 - **没有重放状态。** 助手的推理内容不会重新发送给提供方，因此推理模型会重新思考，
@@ -492,7 +544,8 @@ HKU 边缘节点会拒绝超过约 2 MiB 的请求体，并把它报告为一个
 **应该选择哪条路由？**
 DeepSeek 和 Kimi 模型用 `hku-chat`，它也是稳定的默认选择。GPT 与 o 系列目录用
 `hku-responses`，前提是该上游健康。Gemini 系列部署用 `hku-gemini`：上下文很长，但不支持
-工具调用。工具调用在 `hku-chat` 与 `hku-responses` 上都可用，只有 `hku-gemini` 会拒绝。
+工具调用。Qwen 系列部署用 `hku-qwen`，写代码时可用其中的 Coder 模型。工具调用与流式输出
+在 `hku-chat`、`hku-responses` 与 `hku-qwen` 上都可用，只有 `hku-gemini` 会拒绝。
 
 **可以发送图片吗？**
 目前还不行。模型被声明为纯文本，因此附件会被替换为占位符，而不是让该轮失败。
@@ -513,6 +566,7 @@ pnpm install                                    # 每个克隆一次：运行时
 node scripts/link-stubs.mjs                     # 挂载 Host 包的开发副本
 npm test                                        # 全部离线测试套件（Vitest，无需网络）
 HKU_TEST_KEY=... node scripts/smoke.mjs --all   # 可选的实时检查（CI 不会运行）
+HKU_TEST_KEY=... node scripts/smoke.mjs --qwen  # 只检查 AWS Bedrock Qwen 路由
 node scripts/link-stubs.mjs --unlink            # 在安装插件包之前运行
 ```
 

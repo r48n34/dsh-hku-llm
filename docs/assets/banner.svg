@@ -53,7 +53,7 @@
       <text x="595" y="222" fill="#dcefec">pool + failover</text>
     </g>
 
-    <text x="198" y="258" fill="#84a8a4" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="12.5">3 routes · 25 models · MIT · DSH ≥ 0.2.0</text>
+    <text x="198" y="258" fill="#84a8a4" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="12.5">4 routes · 32 models · MIT · DSH ≥ 0.2.0</text>
 
     <!-- the whole point, in one card -->
     <rect x="772" y="96" width="436" height="212" rx="20" fill="#04121f" fill-opacity="0.62" stroke="#ffffff" stroke-opacity="0.14"/>

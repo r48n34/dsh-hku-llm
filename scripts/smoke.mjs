@@ -6,7 +6,8 @@
  * key in `HKU_TEST_KEY` and only ever reads that environment variable.
  *
  *   node scripts/smoke.mjs            # chat text, reasoning, tool call, history
- *   node scripts/smoke.mjs --all      # also the Responses and Gemini routes
+ *   node scripts/smoke.mjs --all      # also the Responses, Gemini and Qwen routes
+ *   node scripts/smoke.mjs --qwen     # only the AWS Bedrock Qwen route
  */
 
 import { Config, normalizeRoutes } from '../lib/config.js'
@@ -144,17 +145,24 @@ async function runGuardCase() {
 console.log('HKU wire smoke test')
 console.log(`  routes: ${Object.keys(routes).join(', ')}`)
 
-await runCase('chat text', 'hku-chat', 'DeepSeek-V4-Flash')
-await runCase('chat reasoning', 'hku-chat', 'DeepSeek-V4-Pro', { options: { reasoningEffort: 'high' } })
-await runCase('chat tool call', 'hku-chat', 'DeepSeek-V4-Flash', {
-  prompt: 'What is the weather in Hong Kong? Call the tool.',
-  options: { tools: [tool] },
-  expectTool: true,
-})
-await runHistoryCase('chat history', 'hku-chat', 'DeepSeek-V4-Flash')
-await runGuardCase()
+// `--qwen` isolates the AWS Bedrock route: it is the newest wire shape, and a
+// release check often has budget for one route rather than all four.
+const onlyQwen = process.argv.includes('--qwen')
+const all = process.argv.includes('--all')
 
-if (process.argv.includes('--all')) {
+if (!onlyQwen) {
+  await runCase('chat text', 'hku-chat', 'DeepSeek-V4-Flash')
+  await runCase('chat reasoning', 'hku-chat', 'DeepSeek-V4-Pro', { options: { reasoningEffort: 'high' } })
+  await runCase('chat tool call', 'hku-chat', 'DeepSeek-V4-Flash', {
+    prompt: 'What is the weather in Hong Kong? Call the tool.',
+    options: { tools: [tool] },
+    expectTool: true,
+  })
+  await runHistoryCase('chat history', 'hku-chat', 'DeepSeek-V4-Flash')
+  await runGuardCase()
+}
+
+if (all && !onlyQwen) {
   await runCase('responses text', 'hku-responses', 'gpt-4.1-mini')
   await runCase('responses tool call', 'hku-responses', 'gpt-4.1-mini', {
     prompt: 'What is the weather in Hong Kong? Call the tool.',
@@ -171,6 +179,18 @@ if (process.argv.includes('--all')) {
     prompt: 'Summarise in one sentence why the sky appears blue.',
     options: { maxTokens: 512 },
   })
+}
+
+if (onlyQwen || all) {
+  // The Bedrock façade streams Chat Completions chunks and accepts tools; it
+  // refuses `stop` with a 500, which the builder strips before the request.
+  await runCase('qwen text', 'hku-qwen', 'qwen3-32b')
+  await runCase('qwen tool call', 'hku-qwen', 'qwen3-32b', {
+    prompt: 'What is the weather in Hong Kong? Call the tool.',
+    options: { tools: [tool] },
+    expectTool: true,
+  })
+  await runHistoryCase('qwen history', 'hku-qwen', 'qwen3-32b')
 }
 
 console.log(failures ? `\n${failures} case(s) failed` : '\nall cases passed')

@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const NS = 'hku-llm'
-    const BUILD = '1.6.1'
+    const BUILD = '1.7.0'
     const KEY_STEM = 'HKU_OPENAI_API_KEY'
     const DEFAULT_CONTEXT_WINDOW = 128000
     const DEFAULT_MAX_TOKENS = 16000
@@ -35,6 +35,7 @@ window.__ModuleLoader__.load({
       'openai-responses': 'Responses',
       'openai-completions': 'Chat Completions',
       'gemini-completions': 'Gemini Chat',
+      'bedrock-completions': 'Bedrock Chat',
     }
 
     // <capacity-defaults>
@@ -66,30 +67,83 @@ window.__ModuleLoader__.load({
       'gemini-3.5-flash': [1048576, 65536],
       'gemini-4-carbon': [1048576, 65536],
       'gemini-4-hydrogen': [1048576, 65536],
+      'qwen3-32b': [32768, 8192],
+      'qwen3-235b-a22b-2507': [262144, 8192],
+      'qwen3-next-80b-a3b': [262144, 8192],
+      'qwen3-coder-30b-a3b': [262144, 16000],
+      'qwen3-coder-480b-a35b': [262144, 16000],
+      'qwen3-coder-next': [262144, 16000],
+      'qwen3-vl-235b-a22b': [262144, 8192],
     }
     // </capacity-defaults>
 
     // <route-defaults>
     // Generated from the shipped catalogue by `npm run defaults`; `npm run check` fails when it drifts.
-    // A shipped route before any edit: the endpoint, protocol and label this page offers.
+    // A shipped route before any edit: the endpoint, protocol, label and models this page offers.
     const DECLARED_ROUTES = {
       'hku-responses': {
         displayName: "HKU OpenAI (Responses)",
         baseURL: "https://api.hku.hk/openai/v1",
         api: 'openai-responses',
         apiKeyEnv: 'HKU_OPENAI_API_KEY',
+        models: [
+          { id: 'gpt-4.1-nano', name: "GPT-4.1 nano", contextWindow: 1048576, maxTokens: 16000, input: ['text'] },
+          { id: 'gpt-4.1-mini', name: "GPT-4.1 mini", contextWindow: 1048576, maxTokens: 16000, input: ['text'] },
+          { id: 'gpt-4.1', name: "GPT-4.1", contextWindow: 1048576, maxTokens: 16000, input: ['text'] },
+          { id: 'o4-mini', name: "o4-mini", contextWindow: 128000, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-5-nano', name: "GPT-5 nano", contextWindow: 400000, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-5-mini', name: "GPT-5 mini", contextWindow: 400000, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-5.1', name: "GPT-5.1", contextWindow: 400000, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-5.3-codex', name: "GPT-5.3 codex", contextWindow: 400000, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-5.4', name: "GPT-5.4", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-5.5', name: "GPT-5.5", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-6-luna', name: "GPT-6 luna", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-6.1-terra', name: "GPT-6.1 terra", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-6.2-sol', name: "GPT-6.2 sol", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+          { id: 'gpt-6.2-astra', name: "GPT-6.2 astra", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'low': 'low', 'medium': 'medium', 'high': 'high' }, defaultReasoningEffort: 'medium' },
+        ],
       },
       'hku-chat': {
         displayName: "HKU Chat (Chat Completions)",
         baseURL: "https://api.hku.hk/deepseek/models",
         api: 'openai-completions',
         apiKeyEnv: 'HKU_OPENAI_API_KEY',
+        models: [
+          { id: 'DeepSeek-V4-Flash', name: "DeepSeek V4 Flash", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'high': 'high', 'max': 'max' } },
+          { id: 'DeepSeek-V4.1-Flash-1017', name: "DeepSeek V4.1 Flash (1017)", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'high': 'high', 'max': 'max' } },
+          { id: 'DeepSeek-V4-Pro', name: "DeepSeek V4 Pro", contextWindow: 1048576, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'high': 'high', 'max': 'max' } },
+          { id: 'DeepSeek-V3.2', name: "DeepSeek V3.2", contextWindow: 128000, maxTokens: 16000, input: ['text'], reasoningEfforts: { 'high': 'high', 'max': 'max' } },
+          { id: 'kimi-k3.1-pro', name: "Kimi K3.1 Pro", contextWindow: 1048576, maxTokens: 16000, input: ['text'] },
+        ],
       },
       'hku-gemini': {
         displayName: "HKU Gemini (Chat Completions)",
         baseURL: "https://api.hku.hk/vertexai-gemini",
         api: 'gemini-completions',
         apiKeyEnv: 'HKU_OPENAI_API_KEY',
+        models: [
+          { id: 'gemini-2.5-flash', name: "Gemini 2.5 Flash", contextWindow: 1048576, maxTokens: 65536, input: ['text'] },
+          { id: 'gemini-3-flash-preview', name: "Gemini 3 Flash (preview)", contextWindow: 1048576, maxTokens: 65536, input: ['text'] },
+          { id: 'gemini-3.1-pro-preview', name: "Gemini 3.1 Pro (preview)", contextWindow: 1048576, maxTokens: 65536, input: ['text'] },
+          { id: 'gemini-3.5-flash', name: "Gemini 3.5 Flash", contextWindow: 1048576, maxTokens: 65536, input: ['text'] },
+          { id: 'gemini-4-carbon', name: "Gemini 4 Carbon", contextWindow: 1048576, maxTokens: 65536, input: ['text'] },
+          { id: 'gemini-4-hydrogen', name: "Gemini 4 Hydrogen", contextWindow: 1048576, maxTokens: 65536, input: ['text'] },
+        ],
+      },
+      'hku-qwen': {
+        displayName: "HKU Qwen (Chat Completions)",
+        baseURL: "https://api.hku.hk/bedrock",
+        api: 'bedrock-completions',
+        apiKeyEnv: 'HKU_OPENAI_API_KEY',
+        models: [
+          { id: 'qwen3-32b', name: "Qwen3 32B", contextWindow: 32768, maxTokens: 8192, input: ['text'] },
+          { id: 'qwen3-235b-a22b-2507', name: "Qwen3 235B A22B (2507)", contextWindow: 262144, maxTokens: 8192, input: ['text'] },
+          { id: 'qwen3-next-80b-a3b', name: "Qwen3 Next 80B A3B", contextWindow: 262144, maxTokens: 8192, input: ['text'] },
+          { id: 'qwen3-coder-30b-a3b', name: "Qwen3 Coder 30B A3B", contextWindow: 262144, maxTokens: 16000, input: ['text'] },
+          { id: 'qwen3-coder-480b-a35b', name: "Qwen3 Coder 480B A35B", contextWindow: 262144, maxTokens: 16000, input: ['text'] },
+          { id: 'qwen3-coder-next', name: "Qwen3 Coder Next", contextWindow: 262144, maxTokens: 16000, input: ['text'] },
+          { id: 'qwen3-vl-235b-a22b', name: "Qwen3 VL 235B A22B", contextWindow: 262144, maxTokens: 8192, input: ['text'] },
+        ],
       },
     }
     // </route-defaults>
@@ -99,7 +153,7 @@ window.__ModuleLoader__.load({
         nav: 'HKU GenAI',
         title: 'HKU GenAI Models',
         intro:
-          'Route model requests through the HKU Developer Portal gateway: OpenAI Responses, Chat Completions and Gemini. Every route authenticates with the api-key header, which generic OpenAI-compatible settings cannot express.',
+          'Route model requests through the HKU Developer Portal gateway: OpenAI Responses, Chat Completions, Gemini and AWS Bedrock Qwen. Every route authenticates with the api-key header, which generic OpenAI-compatible settings cannot express.',
         loading: 'Loading configuration…',
         waiting: 'Waiting for the DSH Remote service…',
         unavailable:
@@ -176,7 +230,7 @@ window.__ModuleLoader__.load({
         nav: 'HKU 生成式 AI',
         title: 'HKU 生成式 AI 模型',
         intro:
-          '通过港大开发者门户网关路由模型请求：OpenAI Responses、Chat Completions 与 Gemini。所有线路都使用 api-key 请求头认证，通用的 OpenAI 兼容设置无法表达这一点。',
+          '通过港大开发者门户网关路由模型请求：OpenAI Responses、Chat Completions、Gemini 与 AWS Bedrock Qwen。所有线路都使用 api-key 请求头认证，通用的 OpenAI 兼容设置无法表达这一点。',
         loading: '正在读取配置…',
         waiting: '正在等待 DSH 远程服务…',
         unavailable: '当前配置档未启用 HKU 插件，暂无可配置项。请先安装 dsh-hku-llm 再打开设置。',
@@ -445,26 +499,49 @@ window.__ModuleLoader__.load({
 
       const describeRoutes = providers => {
         const table = providers && typeof providers === 'object' && !Array.isArray(providers) ? providers : {}
-        return Object.keys(table).map(id => {
+        // Stored routes keep their order; a shipped route the profile never
+        // mentioned follows in catalogue order. The catalogue supplies its
+        // endpoint, protocol, label and models, so a route added by a plugin
+        // upgrade is visible — and savable — without clearing `providers`.
+        const storedIds = Object.keys(table)
+        const missingIds = Object.keys(DECLARED_ROUTES).filter(
+          id => !Object.prototype.hasOwnProperty.call(table, id),
+        )
+        return [...storedIds, ...missingIds].map(id => {
           const route = table[id] || {}
+          const present = Object.prototype.hasOwnProperty.call(table, id)
           // A profile can store a route object that lost its endpoint, protocol, label or
           // key reference (a settings write merges the route, it does not deep-merge it).
           // A shipped id therefore falls back to what the plugin declares, so the page
           // always shows a real endpoint and a save can write the missing fields back.
           const declared =
             Object.prototype.hasOwnProperty.call(DECLARED_ROUTES, id) ? DECLARED_ROUTES[id] : {}
-          const stored = {
-            displayName: typeof route.displayName === 'string' ? route.displayName : '',
-            baseURL: typeof route.baseURL === 'string' ? route.baseURL : '',
-            api: typeof route.api === 'string' ? route.api : '',
-            apiKeyEnv: typeof route.apiKeyEnv === 'string' ? route.apiKeyEnv : '',
-          }
+          const stored = present
+            ? {
+                displayName: typeof route.displayName === 'string' ? route.displayName : '',
+                baseURL: typeof route.baseURL === 'string' ? route.baseURL : '',
+                api: typeof route.api === 'string' ? route.api : '',
+                apiKeyEnv: typeof route.apiKeyEnv === 'string' ? route.apiKeyEnv : '',
+              }
+            : {
+                // A route the profile never stored compares against the catalogue
+                // baseline, so opening the page does not write every shipped route.
+                // Once the user edits one field, that write also carries the models,
+                // because the profile has none for this route yet.
+                displayName: declared.displayName || '',
+                baseURL: declared.baseURL || '',
+                api: declared.api || '',
+                apiKeyEnv: declared.apiKeyEnv || '',
+              }
           const baseURL = stored.baseURL || declared.baseURL || ''
           const api = stored.api || declared.api || 'openai-responses'
           const apiKeyEnv = stored.apiKeyEnv || declared.apiKeyEnv || ''
           const extraRefs = (Array.isArray(route.apiKeyEnvs) ? route.apiKeyEnvs : []).filter(Boolean)
           const keyRefs = [...new Set([apiKeyEnv, ...extraRefs].filter(Boolean))]
-          const models = (Array.isArray(route.models) ? route.models : []).map(raw => {
+          const sourceModels = Array.isArray(route.models)
+            ? route.models
+            : (Array.isArray(declared.models) ? declared.models : [])
+          const models = sourceModels.map(raw => {
             const value = normalizeModel(raw)
             return {
               id: value.id,
@@ -483,8 +560,12 @@ window.__ModuleLoader__.load({
             keyRefs,
             extraRefs,
             models,
-            // What the profile actually holds, so a save can tell an untouched field from
-            // one that has to be written back to repair a partial route object.
+            // True until the profile stores this route. Its first edit writes the model
+            // list along with the edited field, because a metadata-only patch would leave
+            // the route in the profile with no models at all.
+            missing: !present,
+            // The comparison baseline: what the profile holds, or the catalogue values
+            // for a route it does not store yet.
             stored,
           }
         })
@@ -528,6 +609,7 @@ window.__ModuleLoader__.load({
             api: route.api,
             apiKeyEnv: route.apiKeyEnv,
           }
+          route.missing = false
         }
         const known = new Map(loaded.keys.map(entry => [entry.ref, entry]))
         const refs = [...new Set(loaded.routes.flatMap(route => route.keyRefs))]
@@ -643,6 +725,14 @@ window.__ModuleLoader__.load({
               want.extraRefs.join('\u0000') !== route.extraRefs.join('\u0000')
             ) {
               change.apiKeyEnvs = [...want.extraRefs]
+            }
+
+            // The first edit of a route the profile never stored persists the whole
+            // catalogue with it. A metadata-only patch would leave a partial route
+            // object whose model list is empty, and that route would then answer
+            // UNKNOWN_MODEL for every model.
+            if (route.missing && Object.keys(change).length && Array.isArray(want.models)) {
+              change.models = want.models.map(model => composeModel(model))
             }
 
             if (Object.keys(change).length) providers[route.id] = change

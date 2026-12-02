@@ -31,6 +31,7 @@ const savedRoutes = normalizeRoutes(
     providers: {
       'hku-chat': { models: [{ id: 'DeepSeek-V4-Flash', name: 'DeepSeek V4 Flash' }] },
       'hku-gemini': { models: [{ id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' }] },
+      'hku-qwen': { models: [{ id: 'qwen3-32b', name: 'Qwen3 32B' }] },
     },
   }),
 )
@@ -346,6 +347,7 @@ describe('request headers and URL', () => {
     ['hku-responses', 'gpt-4.1-nano', 'https://api.hku.hk/openai/v1/responses'],
     ['hku-chat', 'DeepSeek-V4-Flash', 'https://api.hku.hk/deepseek/models/chat/completions'],
     ['hku-gemini', 'gemini-2.5-flash', 'https://api.hku.hk/vertexai-gemini/chat/completions'],
+    ['hku-qwen', 'qwen3-32b', 'https://api.hku.hk/bedrock/model/qwen3-32b/chat/completions'],
   ])('posts the %s route to its protocol path', async (provider, model, expected) => {
     const { url } = await sentRequest(adapterFor(), { ...request, provider, model })
     expect(url).toBe(expected)
@@ -356,9 +358,49 @@ describe('request headers and URL', () => {
   it.each([
     ['hku-chat', 'DeepSeek-V4-Flash', 'https://api.hku.hk/deepseek/models/chat/completions'],
     ['hku-gemini', 'gemini-2.5-flash', 'https://api.hku.hk/vertexai-gemini/chat/completions'],
+    ['hku-qwen', 'qwen3-32b', 'https://api.hku.hk/bedrock/model/qwen3-32b/chat/completions'],
   ])('posts %s to its protocol path when settings saved only models', async (provider, model, expected) => {
     const { url } = await sentRequest(adapterFor({ routes: () => savedRoutes }), { ...request, provider, model })
     expect(url).toBe(expected)
+  })
+
+  // The Bedrock façade selects the deployment in the path, so a model id with
+  // characters that need escaping must not break the URL.
+  it('encodes the Qwen model id when it builds the path', async () => {
+    const custom = normalizeRoutes(
+      Config({
+        providers: {
+          'hku-qwen': { models: [{ id: 'qwen3/custom next', name: 'Custom' }] },
+        },
+      }),
+    )
+    const { url } = await sentRequest(adapterFor({ routes: () => custom }), {
+      ...request,
+      provider: 'hku-qwen',
+      model: 'qwen3/custom next',
+    })
+    expect(url).toBe('https://api.hku.hk/bedrock/model/qwen3%2Fcustom%20next/chat/completions')
+  })
+
+  it('asks the saved Qwen route for an event stream', async () => {
+    const { headers } = await sentRequest(adapterFor({ routes: () => savedRoutes }), {
+      ...request,
+      provider: 'hku-qwen',
+      model: 'qwen3-32b',
+    })
+    expect(headers.accept).toBe('text/event-stream')
+  })
+
+  // The façade answers 500 when `stop` is present, so it never reaches the body.
+  it('does not forward stop sequences to the Qwen route', async () => {
+    const { body } = await sentRequest(adapterFor(), {
+      ...request,
+      provider: 'hku-qwen',
+      model: 'qwen3-32b',
+      stop: ['END'],
+    })
+    expect(body).not.toHaveProperty('stop')
+    expect(body).not.toHaveProperty('stream_options')
   })
 
   it('asks the saved Gemini route for a single JSON document', async () => {

@@ -156,8 +156,13 @@ describe('route normalization', () => {
     },
   })
 
-  it('drops a route without a baseURL', () => {
-    expect(Object.keys(routes)).toEqual(['good'])
+  it('drops a custom route without a baseURL', () => {
+    expect(routes.good).toBeDefined()
+    expect(routes.noBase).toBeUndefined()
+  })
+
+  it('adds every shipped route the stored profile does not mention', () => {
+    expect(Object.keys(routes)).toEqual(['hku-responses', 'hku-chat', 'hku-gemini', 'hku-qwen', 'good'])
   })
 
   it('trims trailing slashes from a baseURL', () => {
@@ -198,12 +203,67 @@ describe('route normalization', () => {
   })
 })
 
+describe('catalogue merge for existing profiles', () => {
+  // The shape a profile written by 1.6.x stores: the three routes that shipped
+  // then, with their model lists. The plugin update adds hku-qwen to the
+  // effective table even though the profile has never heard of it.
+  const older = normalizeRoutes({
+    providers: {
+      'hku-responses': { models: [] },
+      'hku-chat': { models: [] },
+      'hku-gemini': { models: [] },
+    },
+  })
+
+  it('adds the route the profile predates', () => {
+    expect(older['hku-qwen']).toBeDefined()
+    expect(older['hku-qwen']).toMatchObject({
+      api: 'bedrock-completions',
+      baseURL: 'https://api.hku.hk/bedrock',
+      displayName: 'HKU Qwen (Chat Completions)',
+    })
+  })
+
+  it('gives the added route its complete catalogue', () => {
+    expect(older['hku-qwen'].models.map(model => model.id)).toEqual([
+      'qwen3-32b',
+      'qwen3-235b-a22b-2507',
+      'qwen3-next-80b-a3b',
+      'qwen3-coder-30b-a3b',
+      'qwen3-coder-480b-a35b',
+      'qwen3-coder-next',
+      'qwen3-vl-235b-a22b',
+    ])
+  })
+
+  it('keeps a stored empty model list empty', () => {
+    expect(older['hku-chat'].models).toEqual([])
+  })
+
+  it('appends a custom route after the shipped ones', () => {
+    const custom = normalizeRoutes({
+      providers: {
+        'hku-chat': { models: [] },
+        mine: { baseURL: 'https://mine.example/v1', models: [{ id: 'm' }] },
+      },
+    })
+    expect(Object.keys(custom)).toEqual(['hku-responses', 'hku-chat', 'hku-gemini', 'hku-qwen', 'mine'])
+  })
+
+  it('repairs a shipped route that lost its models list', () => {
+    const partial = normalizeRoutes({ providers: { 'hku-gemini': { displayName: 'Mine' } } })
+    expect(partial['hku-gemini'].displayName).toBe('Mine')
+    expect(partial['hku-gemini'].models).toHaveLength(6)
+  })
+})
+
 describe('partial-route repair', () => {
   // A shipped id whose stored object lost its endpoint, protocol and label — the shape a
   // partial settings write leaves behind — is repaired from the catalogue, not dropped.
   const partial = normalizeRoutes({
     providers: {
       'hku-gemini': { models: [{ id: 'gemini-4-carbon' }] },
+      'hku-qwen': { models: [{ id: 'qwen3-32b' }] },
       'hku-typo': { models: [{ id: 'x' }] },
     },
   })
@@ -224,6 +284,14 @@ describe('partial-route repair', () => {
     expect(partial['hku-gemini']).toMatchObject({ displayName: 'HKU Gemini (Chat Completions)' })
   })
 
+  it('repairs the Bedrock route from the catalogue too', () => {
+    expect(partial['hku-qwen']).toMatchObject({
+      baseURL: 'https://api.hku.hk/bedrock',
+      api: 'bedrock-completions',
+      displayName: 'HKU Qwen (Chat Completions)',
+    })
+  })
+
   it('still drops an unknown id without its own endpoint', () => {
     expect(partial['hku-typo']).toBeUndefined()
   })
@@ -242,12 +310,14 @@ describe('protocol repair through the real config pipeline', () => {
     providers: {
       'hku-chat': { models: [{ id: 'DeepSeek-V4.1-Flash-1017', name: 'DeepSeek V4.1 Flash (1017)' }] },
       'hku-gemini': { models: [{ id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash' }] },
+      'hku-qwen': { models: [{ id: 'qwen3-32b', name: 'Qwen3 32B' }] },
     },
   }
 
   it.each([
     ['hku-chat', 'openai-completions'],
     ['hku-gemini', 'gemini-completions'],
+    ['hku-qwen', 'bedrock-completions'],
   ])('keeps %s on its declared %s protocol when settings omit it', (id, api) => {
     expect(resolved(savedModelsOnly)[id].api).toBe(api)
   })
@@ -255,12 +325,20 @@ describe('protocol repair through the real config pipeline', () => {
   it('keeps the declared protocol for every shipped route at once', () => {
     const routes = resolved({
       providers: Object.fromEntries(
-        ['hku-responses', 'hku-chat', 'hku-gemini'].map(id => [id, { models: [] }]),
+        ['hku-responses', 'hku-chat', 'hku-gemini', 'hku-qwen'].map(id => [id, { models: [] }]),
       ),
     })
     expect(routes['hku-responses'].api).toBe('openai-responses')
     expect(routes['hku-chat'].api).toBe('openai-completions')
     expect(routes['hku-gemini'].api).toBe('gemini-completions')
+    expect(routes['hku-qwen'].api).toBe('bedrock-completions')
+  })
+
+  it('rejects an unknown protocol at normalization and falls back to Responses', () => {
+    const routes = normalizeRoutes({
+      providers: { custom: { api: 'bedrock-converse', baseURL: 'https://x.example/v1', models: [] } },
+    })
+    expect(routes.custom.api).toBe('openai-responses')
   })
 
   it('still honours a protocol the user set explicitly', () => {

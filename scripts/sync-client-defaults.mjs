@@ -28,6 +28,24 @@ function quote(value) {
   return /^[A-Za-z0-9._-]+$/.test(value) ? `'${value}'` : JSON.stringify(value)
 }
 
+/** One catalogue model as the object literal the settings page can prefill. */
+function modelLiteral(model) {
+  const fields = [
+    `id: ${quote(model.id)}`,
+    `name: ${JSON.stringify(model.name)}`,
+    `contextWindow: ${model.contextWindow}`,
+    `maxTokens: ${model.maxTokens}`,
+    `input: [${model.input.map(quote).join(', ')}]`,
+  ]
+  const efforts = Object.entries(model.reasoningEfforts || {})
+  if (efforts.length) {
+    fields.push(`reasoningEfforts: { ${efforts.map(([level, wire]) => `${quote(level)}: ${quote(wire)}`).join(', ')} }`)
+  }
+  if (model.defaultReasoningEffort) fields.push(`defaultReasoningEffort: ${quote(model.defaultReasoningEffort)}`)
+  if (model.enabled === false) fields.push('enabled: false')
+  return `{ ${fields.join(', ')} }`
+}
+
 /** One row per shipped model, in catalogue order: `'model-id': [contextWindow, maxTokens]`. */
 function capacityBlock() {
   const rows = []
@@ -65,6 +83,9 @@ function routeBlock() {
       `        baseURL: ${JSON.stringify(provider.baseURL)},`,
       `        api: ${quote(provider.api)},`,
       `        apiKeyEnv: ${quote(provider.apiKeyEnv)},`,
+      '        models: [',
+      ...provider.models.map(model => `          ${modelLiteral(model)},`),
+      '        ],',
       '      },',
     )
     count += 1
@@ -76,7 +97,7 @@ function routeBlock() {
     text: [
       '    // <route-defaults>',
       '    // Generated from the shipped catalogue by `npm run defaults`; `npm run check` fails when it drifts.',
-      '    // A shipped route before any edit: the endpoint, protocol and label this page offers.',
+      '    // A shipped route before any edit: the endpoint, protocol, label and models this page offers.',
       '    const DECLARED_ROUTES = {',
       ...rows,
       '    }',

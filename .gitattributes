@@ -1,0 +1,4 @@
+# Check every text file out with LF on every platform. `npm run check` compares the
+# generated blocks in client.js byte for byte with what lib/models.js produces, so a
+# Windows runner's default core.autocrlf=true must not turn the file into CRLF.
+* text=auto eol=lf

@@ -732,6 +732,11 @@ const DECLARED_ROUTES = { 'hku-gemini': { displayName, baseURL, api, apiKeyEnv }
 `npm run check` runs it with `--check`, so the copies cannot drift from the catalogue. Change
 a capacity in `lib/models.js`, run `npm run defaults`, commit both.
 
+The blocks are compared byte for byte, so `.gitattributes` checks every text file out with
+LF — a Windows checkout would otherwise turn `client.js` into CRLF and fail the check on
+content that never changed. The generator also reads and writes the file's existing line
+ending, so an older CRLF checkout still passes and `npm run defaults` does not mix endings.
+
 ### Endpoints are locked by default
 
 Every route card shows its endpoint, but the input is `readOnly` with a padlock button

@@ -88,6 +88,13 @@ function routeBlock() {
 const blocks = [capacityBlock(), routeBlock()]
 let source = readFileSync(clientPath, 'utf8')
 const checkOnly = process.argv.includes('--check')
+
+// A Windows checkout with `core.autocrlf=true` hands us CRLF. The generated blocks
+// are line-ending agnostic, so compare and rewrite with the file's own ending
+// instead of reporting a false drift. `.gitattributes` asks for LF in the first
+// place; this keeps `npm run check` honest in a checkout that already has CRLF.
+const firstNewline = source.indexOf('\n')
+const eol = firstNewline > 0 && source[firstNewline - 1] === '\r' ? '\r\n' : '\n'
 const stale = []
 let changed = false
 
@@ -104,7 +111,7 @@ for (const block of blocks) {
   const endLine = source.indexOf('\n', end)
   const lineEnd = endLine < 0 ? source.length : endLine + 1
   const current = source.slice(lineStart, lineEnd)
-  const next = `${block.text}\n`
+  const next = `${block.text.replaceAll('\n', eol)}${eol}`
 
   if (current === next) {
     console.log(`${block.name} are current (${block.count})`)

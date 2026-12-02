@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "HKU 生成式 AI 模型",
+    "description": "使用港大开发者门户 API 密钥接入学校网关：支持 OpenAI Responses、Chat Completions 与 Gemini Chat Completions 三种协议，采用 api-key 认证。"
+  }
+}

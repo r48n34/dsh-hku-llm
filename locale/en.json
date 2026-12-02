@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "HKU GenAI Models",
+    "description": "Use HKU Developer Portal API keys with the university gateway: OpenAI Responses, Chat Completions and Gemini Chat Completions routes with api-key authentication."
+  }
+}

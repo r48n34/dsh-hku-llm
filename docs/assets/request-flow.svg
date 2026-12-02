@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400" role="img" aria-labelledby="flowTitle flowDesc">
+  <title id="flowTitle">A request, end to end</title>
+  <desc id="flowDesc">The agent loop hands over conversation history. The plugin converts it into the protocol body, calls the HKU gateway with an api-key header while rotating across the key pool, parses the server-sent events, and assembles protocol-neutral chunks that stream back to the loop.</desc>
+
+  <defs>
+    <linearGradient id="flowBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081724"/>
+      <stop offset="1" stop-color="#0a1d29"/>
+    </linearGradient>
+    <marker id="fArrow" markerWidth="9" markerHeight="9" refX="7.2" refY="3.6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0.6 L7.2 3.6 L0 6.6 Z" fill="#7ba9bf"/>
+    </marker>
+    <marker id="fArrowMint" markerWidth="9" markerHeight="9" refX="7.2" refY="3.6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0.6 L7.2 3.6 L0 6.6 Z" fill="#7ef0d4"/>
+    </marker>
+    <clipPath id="flowRound">
+      <rect width="980" height="400" rx="20"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#flowRound)">
+    <rect width="980" height="400" fill="url(#flowBg)"/>
+
+    <text x="32" y="46" fill="#eaf6f6" font-family="'Segoe UI', 'SF Pro Display', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="24" font-weight="600">A request, end to end</text>
+    <text x="32" y="71" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="13">One turn resends the conversation, authenticates with an api-key header, and streams chunks back.</text>
+
+    <!-- stage 1 -->
+    <rect x="28" y="112" width="204" height="170" rx="12" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.11"/>
+    <circle cx="52" cy="140" r="13" fill="#7ef0d4" fill-opacity="0.14" stroke="#7ef0d4" stroke-opacity="0.55"/>
+    <text x="52" y="144" fill="#a9f7e6" text-anchor="middle" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11" font-weight="600">1</text>
+    <text x="44" y="181" fill="#eaf6f6" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="14" font-weight="600">Conversation</text>
+    <text x="44" y="202" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">messages, system prompt,</text>
+    <text x="44" y="218" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">active tools</text>
+    <rect x="44" y="240" width="118" height="24" rx="6" fill="#7ef0d4" fill-opacity="0.08" stroke="#7ef0d4" stroke-opacity="0.22"/>
+    <text x="54" y="256" fill="#9fd8cd" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10">GenerateOptions</text>
+
+    <!-- stage 2 -->
+    <rect x="268" y="112" width="204" height="170" rx="12" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.11"/>
+    <circle cx="292" cy="140" r="13" fill="#7ef0d4" fill-opacity="0.14" stroke="#7ef0d4" stroke-opacity="0.55"/>
+    <text x="292" y="144" fill="#a9f7e6" text-anchor="middle" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11" font-weight="600">2</text>
+    <text x="284" y="181" fill="#eaf6f6" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="14" font-weight="600">Build the body</text>
+    <text x="284" y="202" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">input vs messages,</text>
+    <text x="284" y="218" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">tools, reasoning effort</text>
+    <rect x="284" y="240" width="156" height="24" rx="6" fill="#7ef0d4" fill-opacity="0.08" stroke="#7ef0d4" stroke-opacity="0.22"/>
+    <text x="294" y="256" fill="#9fd8cd" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10">convert.js + wire/*</text>
+
+    <!-- stage 3 -->
+    <rect x="508" y="112" width="204" height="170" rx="12" fill="#ffffff" fill-opacity="0.04" stroke="#7ef0d4" stroke-opacity="0.35"/>
+    <circle cx="532" cy="140" r="13" fill="#7ef0d4" fill-opacity="0.14" stroke="#7ef0d4" stroke-opacity="0.55"/>
+    <text x="532" y="144" fill="#a9f7e6" text-anchor="middle" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11" font-weight="600">3</text>
+    <text x="524" y="181" fill="#eaf6f6" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="14" font-weight="600">Call the gateway</text>
+    <text x="524" y="202" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">api-key header, key pool,</text>
+    <text x="524" y="218" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">failover before output</text>
+    <rect x="524" y="240" width="138" height="24" rx="6" fill="#7ef0d4" fill-opacity="0.08" stroke="#7ef0d4" stroke-opacity="0.22"/>
+    <text x="534" y="256" fill="#9fd8cd" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10">lib/adapter.js</text>
+
+    <!-- stage 4 -->
+    <rect x="748" y="112" width="204" height="170" rx="12" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.11"/>
+    <circle cx="772" cy="140" r="13" fill="#7ef0d4" fill-opacity="0.14" stroke="#7ef0d4" stroke-opacity="0.55"/>
+    <text x="772" y="144" fill="#a9f7e6" text-anchor="middle" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11" font-weight="600">4</text>
+    <text x="764" y="181" fill="#eaf6f6" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="14" font-weight="600">Stream it back</text>
+    <text x="764" y="202" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">SSE events become</text>
+    <text x="764" y="218" fill="#8fb0bc" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">blocks, tools, usage, finish</text>
+    <rect x="764" y="240" width="156" height="24" rx="6" fill="#7ef0d4" fill-opacity="0.08" stroke="#7ef0d4" stroke-opacity="0.22"/>
+    <text x="774" y="256" fill="#9fd8cd" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="10">sse.js + chunks.js</text>
+
+    <!-- stage arrows -->
+    <path d="M236 197h24" stroke="#7ba9bf" stroke-width="1.4" marker-end="url(#fArrow)"/>
+    <path d="M476 197h24" stroke="#7ba9bf" stroke-width="1.4" marker-end="url(#fArrow)"/>
+    <path d="M716 197h24" stroke="#7ba9bf" stroke-width="1.4" marker-end="url(#fArrow)"/>
+
+    <!-- return path -->
+    <path d="M850 282v34H130v-34" fill="none" stroke="#7ef0d4" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#fArrowMint)"/>
+    <text x="490" y="337" fill="#8fd6c9" text-anchor="middle" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11">StreamChunks arrive while the model is still writing, so text, reasoning and tool calls render as they come</text>
+
+    <text x="32" y="378" fill="#6f8f92" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="10.5">One stream per turn. A failed key is retried before the first chunk, never mid-answer.</text>
+  </g>
+</svg>

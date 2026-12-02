@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="HKU GenAI Models">
+  <title>HKU GenAI Models</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d2b4b"/>
+      <stop offset="1" stop-color="#0f7a6a"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.28" cy="0.18" r="0.75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect x="0" y="0" width="64" height="64" rx="15" fill="url(#sheen)"/>
+
+  <!-- three signals and a routing node -->
+  <path d="M13.5 11.5h22.5" stroke="#7ef0d4" stroke-width="5.4" stroke-linecap="round"/>
+  <path d="M13.5 25h30.5" stroke="#ffffff" stroke-width="5.4" stroke-linecap="round" stroke-opacity="0.9"/>
+  <path d="M13.5 38.5h16" stroke="#ffffff" stroke-width="5.4" stroke-linecap="round" stroke-opacity="0.5"/>
+  <circle cx="43.5" cy="43.5" r="8" fill="#7ef0d4"/>
+  <circle cx="43.5" cy="43.5" r="3.1" fill="#0d2b4b"/>
+</svg>

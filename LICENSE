@@ -1,0 +1,43 @@
+dsh-hku-llm — NOTICE ON AFFILIATION
+
+This software is an independent, unofficial project. It is not affiliated with,
+endorsed by, sponsored by, supported by, or otherwise associated with The
+University of Hong Kong ("HKU") — including its faculties, departments,
+institutes, research centres, staff and students — or with any other university
+or institution in Hong Kong. It is not an official HKU plugin, and neither HKU
+nor any other institution in Hong Kong maintains, reviews or supports it.
+
+The names "HKU", "HKU GenAI", and any related names or marks belong to their
+respective owners. They are used here only descriptively, to identify the
+third-party gateway and models this software connects to. Access to and use of
+that gateway remain subject to the university's own terms, policies, quotas and
+charges.
+
+The software is provided "as is", without warranty of any kind, express or
+implied. The authors accept no liability for any damage arising from its use,
+including lost credentials, lost AI credits, failed or misbilled requests, or
+changes to a third-party service.
+
+---
+
+MIT License
+
+Copyright (c) 2026 dsh-hku-llm contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

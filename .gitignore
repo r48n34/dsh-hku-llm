@@ -1,0 +1,18 @@
+node_modules/
+*.log
+.harness/
+
+# Local packaging checks: npm/pnpm scratch space, stores and produced tarballs.
+# Never commit a package store, and never commit a stale release tarball.
+.tmp-*/
+.pnpm-store/
+*.tgz
+
+# Local rendering workspace: a Chromium profile, an npm cache and binaries for
+# the docs-image tooling. Never publish a browser profile.
+.render/
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+*.swp

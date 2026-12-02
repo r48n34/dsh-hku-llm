@@ -1,0 +1,90 @@
+{
+  "name": "dsh-hku-llm",
+  "version": "1.6.0",
+  "type": "module",
+  "description": "HKU GenAI Developer Portal model routes for DeepSeek Harness: api-key authentication, OpenAI Responses and Chat Completions, Gemini Chat Completions, an editable model catalogue and a rotating key pool.",
+  "license": "MIT",
+  "author": "dsh-hku-llm contributors",
+  "homepage": "https://github.com/r48n34/dsh-hku-llm#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/r48n34/dsh-hku-llm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/r48n34/dsh-hku-llm/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "hku",
+    "deepseek",
+    "llm",
+    "gemini",
+    "openai-responses",
+    "openai-completions"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/**/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md",
+    "README.zh-CN.md",
+    "README.zh-TW.md",
+    "DEVELOPMENT.md",
+    "docs/**/*.svg"
+  ],
+  "scripts": {
+    "stubs": "node scripts/link-stubs.mjs",
+    "unlink": "node scripts/link-stubs.mjs --unlink",
+    "defaults": "node scripts/sync-client-defaults.mjs",
+    "check": "node scripts/link-stubs.mjs --quiet && node scripts/sync-client-defaults.mjs --check && node scripts/plugin-check.mjs && node scripts/check-errors.mjs && node scripts/client-check.mjs && node scripts/check-pool.mjs && node scripts/check-gemini.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm run check"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": ">=0.2.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
+    }
+  }
+}

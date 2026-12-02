@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="bannerTitle">
+  <title id="bannerTitle">dsh-hku-llm — HKU GenAI model routes for DeepSeek Harness</title>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#06182a"/>
+      <stop offset="0.55" stop-color="#0b3040"/>
+      <stop offset="1" stop-color="#0e5c54"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7ef0d4" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#7ef0d4" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#7ef0d4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+    <clipPath id="frame">
+      <rect x="0" y="0" width="1280" height="360" rx="26"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="360" fill="url(#bg)"/>
+    <rect width="1280" height="360" fill="url(#grid)"/>
+    <circle cx="1070" cy="26" r="430" fill="url(#glow)"/>
+    <circle cx="120" cy="330" r="260" fill="url(#glow)" opacity="0.55"/>
+
+    <!-- mark: three signals and a routing node -->
+    <rect x="72" y="96" width="96" height="96" rx="26" fill="#ffffff" fill-opacity="0.07" stroke="#ffffff" stroke-opacity="0.16"/>
+    <path d="M92 118h34" stroke="#8ff2da" stroke-width="8" stroke-linecap="round"/>
+    <path d="M92 138h46" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-opacity="0.9"/>
+    <path d="M92 158h24" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-opacity="0.5"/>
+    <circle cx="137" cy="166" r="12" fill="#7ef0d4"/>
+    <circle cx="137" cy="166" r="4.6" fill="#0b3040"/>
+
+    <!-- lockup -->
+    <text x="196" y="147" fill="#ffffff" font-family="'Segoe UI', 'SF Pro Display', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="46" font-weight="700" letter-spacing="-0.8">dsh-hku-llm</text>
+    <text x="198" y="181" fill="#c2e7e0" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="19">HKU GenAI model routes for DeepSeek Harness</text>
+
+    <!-- capability chips -->
+    <g font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="12.5">
+      <rect x="198" y="203" width="99" height="30" rx="15" fill="#7ef0d4" fill-opacity="0.12" stroke="#7ef0d4" stroke-opacity="0.45"/>
+      <text x="214" y="222" fill="#b9f6e7">api-key auth</text>
+
+      <rect x="307" y="203" width="126" height="30" rx="15" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.2"/>
+      <text x="323" y="222" fill="#dcefec">OpenAI Responses</text>
+
+      <rect x="443" y="203" width="126" height="30" rx="15" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.2"/>
+      <text x="459" y="222" fill="#dcefec">Chat Completions</text>
+
+      <rect x="579" y="203" width="118" height="30" rx="15" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.2"/>
+      <text x="595" y="222" fill="#dcefec">pool + failover</text>
+    </g>
+
+    <text x="198" y="258" fill="#84a8a4" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="12.5">3 routes · 25 models · MIT · DSH ≥ 0.2.0</text>
+
+    <!-- the whole point, in one card -->
+    <rect x="772" y="96" width="436" height="212" rx="20" fill="#04121f" fill-opacity="0.62" stroke="#ffffff" stroke-opacity="0.14"/>
+    <circle cx="798" cy="126" r="4.2" fill="#7ef0d4"/>
+    <text x="810" y="130.5" fill="#9fd8cd" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="12">HKU gateway · api.hku.hk</text>
+    <path d="M798 142h384" stroke="#ffffff" stroke-opacity="0.09"/>
+
+    <g font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="12.5">
+      <text x="798" y="174" fill="#e09393">- Authorization: Bearer</text>
+      <text x="798" y="200" fill="#8ff0d8">+ api-key: ••••••••••••</text>
+      <text x="798" y="226" fill="#7f9aa8">  HTTP 401  subscription key</text>
+      <text x="798" y="252" fill="#eaf7f4">  HTTP 200  text/event-stream</text>
+      <text x="798" y="278" fill="#8aa7b5">  reasoning → text → tool-call → usage</text>
+    </g>
+
+    <text x="772" y="334" fill="#7fa8a3" font-family="'Segoe UI', 'SF Pro Text', Inter, system-ui, -apple-system, Arial, sans-serif" font-size="11.5">Streams, tool calls and usage behave like any hosted model.</text>
+  </g>
+</svg>

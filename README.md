@@ -19,10 +19,6 @@
 </p>
 
 <p align="center">
-  <a href="https://developer.hku.hk/">https://developer.hku.hk/</a>
-</p>
-
-<p align="center">
   <a href="#install"><strong>Install</strong></a> ·
   <a href="#verify-the-install">Verify</a> ·
   <a href="#configuration">Configure</a>

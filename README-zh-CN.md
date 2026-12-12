@@ -36,6 +36,11 @@
 > 名称，仅用于标识本软件所连接的第三方网关 —— 包括本文档与包名 `dsh-hku-llm`；所有
 > 相关商标均归其各自所有者所有。
 
+## 1.8.0 更新内容
+
+在 `hku-gemini` 设置 `toolCalling: true` 即可启用函数调用和流式输出。
+默认仍会一次返回完整回答，现有配置无需更改。
+
 ## 为什么需要这个插件
 
 HKU 网关使用 **`api-key` 请求头**认证，而不是 `Authorization: Bearer`。DSH 中每个通用
@@ -55,7 +60,7 @@ DSH 模型一样。
 | `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` |
 | `hku-qwen` | Bedrock Chat Completions | `https://api.hku.hk/bedrock` |
 
-OpenAI 前缀只提供 Responses，Gemini 除自带的 `url_context` 外会拒绝任何工具，而 Bedrock
+OpenAI 前缀只提供 Responses，Gemini 的函数调用需手动启用，而 Bedrock
 Qwen 前缀把模型放在路径中 —— 详见[已知限制](#已知限制)。订阅之外的模型返回 `500` 而不是
 `404`，所以用不到的就关掉。
 
@@ -302,7 +307,8 @@ Gemini 服务在它单独的 **Generate Content** 操作下还列出了四个图
         displayName: HKU Gemini (Chat Completions)
         api: gemini-completions
         baseURL: https://api.hku.hk/vertexai-gemini
-        urlContext: false                # true 会加上该服务唯一的工具
+        urlContext: false
+        toolCalling: false
         models:
           - id: gemini-2.5-flash
             contextWindow: 1048576
@@ -328,10 +334,8 @@ Gemini 服务在它单独的 **Generate Content** 操作下还列出了四个图
 `reasoningEfforts` 把可选的等级映射为网关实际接收的字符串；`off`（或缺失的等级）不发送
 任何内容。`enabled: false` 会撤下每条路由，但插件仍保持挂载。
 
-`urlContext` 是 Gemini 路由新增的唯一开关。把它设为 `true` 会发送
-`tools: [{ url_context: {} }]`，让 Gemini 可以抓取提示中提到的 URL。除非你确实想这样，
-否则请保持关闭：网关会拒绝任何其他 `tools` 值，包括空数组，而这条路由从不发送 harness
-的工具集。
+`urlContext: true` 让 Gemini 抓取提示中提到的 URL。启用 `toolCalling` 后，如果 Harness
+提供函数工具，路由会优先发送这些工具，并省略 `url_context`。
 
 添加厂商路由只是一次配置编辑：把 `baseURL` 指向任意 OpenAI 兼容前缀，并列出它的模型。
 适配器会根据 `api` 追加 `/responses`、`/chat/completions`，或在 `bedrock-completions`
@@ -499,12 +503,9 @@ HKU 边缘节点会拒绝超过约 2 MiB 的请求体，并把它报告为一个
   确定的占位符，而不是直接失败。图片投影尚未实现，Gemini 的图像部署与支持视觉的
   `qwen3-vl-235b-a22b` 也不例外；把某个模型改成接受 `image` 输入会绕过这一替换，并以
   `UNSUPPORTED_CONTENT` 失败。
-- **Gemini 路由不支持函数调用。** 它的 Chat Completions 操作会拒绝除 `url_context`
-  以外的任何 `tools` 条目，因此在 `hku-gemini` 上的 agent 轮次无法调用工具。需要工具的
-  工作请改用 `hku-chat`、`hku-responses` 或 `hku-qwen`；`urlContext: true` 是唯一的例外，
-  可让 Gemini 自行抓取 URL。
-- **Gemini 一次性给出完整回答。** 该操作在文档中被描述为单次响应，因此文本会在补全完成
-  时到达，而不是逐个 token 流式输出。
+- **Gemini 以文本重放工具历史。** 启用 `toolCalling` 后，路由会将工具调用转为助手文本，
+  将结果转为用户文本。如需并行调用或按调用 ID 匹配结果，请使用 `hku-chat`、
+  `hku-responses` 或 `hku-qwen`。
 - **Qwen 路由不发送停止序列。** 请求体带有 `stop` 时 Bedrock 门面会返回 `500 Internal
   server error`，因此适配器会丢弃该字段。模型会自行停止、触达输出上限，或按提示词停住。
 - **上下文窗口是公布的默认值；OpenAI 与 Gemini 的输出上限则不是。** Model Information
@@ -543,9 +544,8 @@ HKU 边缘节点会拒绝超过约 2 MiB 的请求体，并把它报告为一个
 
 **应该选择哪条路由？**
 DeepSeek 和 Kimi 模型用 `hku-chat`，它也是稳定的默认选择。GPT 与 o 系列目录用
-`hku-responses`，前提是该上游健康。Gemini 系列部署用 `hku-gemini`：上下文很长，但不支持
-工具调用。Qwen 系列部署用 `hku-qwen`，写代码时可用其中的 Coder 模型。工具调用与流式输出
-在 `hku-chat`、`hku-responses` 与 `hku-qwen` 上都可用，只有 `hku-gemini` 会拒绝。
+`hku-responses`，前提是该上游健康。Gemini 系列用 `hku-gemini`，需要工具调用和流式输出时
+请设置 `toolCalling: true`。Qwen 系列用 `hku-qwen`，写代码时可选 Coder 模型。
 
 **可以发送图片吗？**
 目前还不行。模型被声明为纯文本，因此附件会被替换为占位符，而不是让该轮失败。
@@ -581,6 +581,10 @@ node scripts/link-stubs.mjs --unlink            # 在安装插件包之前运行
 
 完整的开发者指南 —— 架构、接缝契约、请求生命周期、测试策略、配方、打包与发布检查清单
 —— 见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
+## 贡献者
+
+- [@helloxn](https://github.com/helloxn) 在 [PR #2](https://github.com/r48n34/dsh-hku-llm/pull/2) 中加入 Gemini 函数调用、流式输出和回归测试。
 
 ## 免责声明
 

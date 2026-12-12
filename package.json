@@ -1,6 +1,6 @@
 {
   "name": "dsh-hku-llm",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "type": "module",
   "description": "HKU GenAI Developer Portal model routes for DeepSeek Harness: api-key authentication, OpenAI Responses and Chat Completions, Gemini Chat Completions, AWS Bedrock Qwen, an editable model catalogue and a rotating key pool.",
   "license": "MIT",

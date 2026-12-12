@@ -34,6 +34,13 @@
 > software connects to — here and in the package name `dsh-hku-llm`; all related marks
 > belong to their respective owners.
 
+## What's new in 1.8.0
+
+- Set `toolCalling: true` on `hku-gemini` to enable function calls and token streaming.
+  Existing configurations still receive one complete response by default.
+- Gemini now replays tool calls and results as text in this mode. For parallel calls or
+  workflows that rely on call IDs, use `hku-chat`, `hku-responses` or `hku-qwen`.
+
 ## Why this plugin exists
 
 The HKU gateway authenticates with an **`api-key` header**, not `Authorization: Bearer`.
@@ -54,8 +61,8 @@ header is right and the models behave like any other DSH model.
 | `hku-gemini` | Gemini Chat Completions | `https://api.hku.hk/vertexai-gemini` |
 | `hku-qwen` | Bedrock Chat Completions | `https://api.hku.hk/bedrock` |
 
-The OpenAI prefix serves Responses only, Gemini refuses every tool but its own
-`url_context`, and the Bedrock Qwen prefix selects the model in the path — see
+The OpenAI prefix serves Responses only, Gemini requires opt-in for function calls,
+and the Bedrock Qwen prefix selects the model in the path — see
 [Known limits](#known-limits). A model outside your subscription answers
 `500` rather than `404`, so switch off what you do not use.
 
@@ -339,12 +346,11 @@ once after an upgrade so the new route reaches both the Host and the browser hal
 `off` (or an absent level) sends nothing. `enabled: false` withdraws every route while
 leaving the plugin mounted.
 
-`urlContext` is one of two knobs the Gemini route adds. Setting it to `true` sends
-`tools: [{ url_context: {} }]`, which lets Gemini fetch the URLs a prompt mentions. Leave it
-off unless you want that: the gateway refuses any other `tools` value, including an empty
-array, and the route never sends the harness tool set beside it.
+Set `urlContext: true` to let Gemini fetch URLs from a prompt. If the harness supplies
+function tools and `toolCalling` is enabled, those tools take precedence. The route never
+sends `url_context` alongside function tools.
 
-`toolCalling` is the other. Setting it to `true` sends the harness tool set in Chat
+Setting `toolCalling: true` sends the harness tool set in Chat
 Completions form, asks the operation for an event stream, and sends `max_tokens` and
 `temperature`. Because the endpoint answers `500` to structured tool history, the route then
 renders a replayed tool call as assistant text and a tool result as user text — the loop
@@ -640,6 +646,10 @@ run mean the same thing.
 The full developer guide — architecture, seam contracts, request lifecycle, testing
 strategy, recipes, packaging and the release checklist — is in
 [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Contributors
+
+- [@helloxn](https://github.com/helloxn) contributed Gemini function calling, streaming and regression tests in [PR #2](https://github.com/r48n34/dsh-hku-llm/pull/2).
 
 ## Disclaimer
 

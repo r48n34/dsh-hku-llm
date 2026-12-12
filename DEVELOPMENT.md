@@ -289,7 +289,7 @@ Settings; it is not used for dispatch.
 4. **Credentials.** `resolveApiKeys(route, signal)` returns `[{ ref, key }]`. An empty pool
    throws `MISSING_CREDENTIAL` naming every configured reference.
 5. **Body.** `BODY_BY_API[route.api]`, using `options.maxTokens` when finite, otherwise
-   `model.maxTokens`. The Gemini builder ignores both: its published schema has no output cap.
+   `model.maxTokens`. Gemini sends the cap only when `toolCalling` is enabled.
 6. **Key order.** `orderKeys()` rotates from a per-route cursor and moves keys the gateway
    recently rejected to the back.
 7. **Fetch loop.** One attempt per key:
@@ -313,8 +313,9 @@ Settings; it is not used for dispatch.
 ```js
 {
   'content-type': 'application/json',
-  // Gemini answers one JSON document; the other two protocols stream.
-  accept: route.api === 'gemini-completions' ? 'application/json' : 'text/event-stream',
+  accept: route.api === 'gemini-completions' && route.toolCalling !== true
+    ? 'application/json'
+    : 'text/event-stream',
   'user-agent': 'dsh-hku-llm',
   ...route.headers,        // deployment extras from configuration
   'api-key': key,          // always last: it cannot be overridden by config
@@ -386,10 +387,10 @@ adapter only knows `route.api`.
 | Path appended | `/chat/completions` | `/responses` | `/chat/completions` |
 | Request messages | `messages: [{ role, content }]` | `input: [{ role, content: [{ type: 'input_text' }] }]` | `messages: [{ role, content: string }]` |
 | System prompt | a `system` message | top-level `instructions` | a `system` message |
-| Output cap | `max_tokens` | `max_output_tokens` | not sent |
+| Output cap | `max_tokens` | `max_output_tokens` | `max_tokens` with `toolCalling` |
 | Reasoning | `reasoning_effort: 'high'` | `reasoning: { effort: 'high' }` | not sent |
-| Tools | `[{ type: 'function', function: { ... } }]` | `[{ type: 'function', name, description, parameters }]` | never; only a single `url_context` entry |
-| Stream framing | `chat.completion.chunk` deltas | typed `response.*` events | one JSON document (SSE also parsed) |
+| Tools | `[{ type: 'function', function: { ... } }]` | `[{ type: 'function', name, description, parameters }]` | opt-in function tools or `url_context` |
+| Stream framing | `chat.completion.chunk` deltas | typed `response.*` events | JSON by default, SSE with `toolCalling` |
 | Reasoning stream | `delta.reasoning_content` | `response.reasoning_summary_text.delta` | `parts[].thought` or `delta.reasoning_content` |
 | Text stream | `delta.content` | `response.output_text.delta` | `choices[].message.content` or `candidates[].content.parts[].text` |
 | Finish | `finish_reason` | `response.completed` / `response.incomplete` | `finish_reason` or `finishReason` |
@@ -428,15 +429,13 @@ returns no trace for the shipped Qwen deployments.
 
 The Developer Portal publishes exactly one operation here — `POST /chat/completions` — with
 a body of `{ model, messages: [{ role, content }] }`, where `content` is a **string**.
-`Stream Generate Content` is listed as a separate operation, so this route asks for a single
-JSON document (`accept: application/json`) and never sends `stream`.
+The route requests JSON by default. With `toolCalling: true`, it requests an event stream.
 
 Three consequences shape `lib/wire/gemini.js`:
 
-1. **No function calling.** The policy answers `400 Only the url_context tool is currently
-   available in the ITS offering, and it must be the only entry in the tools array.` for any
-   other `tools` value — including `[]`. The harness tool set is therefore never projected,
-   which is why `toGeminiMessages` folds tool calls and tool results into plain text.
+1. **Tool history must be text.** The endpoint accepts function definitions but returns
+   HTTP 500 for structured tool history. In tool mode, `toGeminiMessages` renders calls
+   as assistant text and results as user text.
 2. **The reply envelope is not guaranteed.** The service is a Vertex deployment behind an
    Azure API Management policy, so a reply may be an OpenAI `chat.completion` or a Vertex
    `candidates` document. The parser accepts both, plus the batched array a Vertex stream
@@ -490,8 +489,7 @@ shipped routes. Rules, in order:
 8. `apiKeyEnv` defaults to `HKU_OPENAI_API_KEY`; `apiKeyEnvs` is trimmed, deduped and must
    not contain the primary; `keyRefs` is `[apiKeyEnv, ...apiKeyEnvs]`;
 9. `headers` keeps only string values;
-10. `urlContext` is `true` only when the stored value is literally `true`; it is meaningful
-    only on a `gemini-completions` route.
+10. `urlContext` and `toolCalling` each require a literal `true` and apply only to Gemini.
 
 ### `lib/models.js`
 
@@ -537,7 +535,7 @@ cheapest deployment, rather than at the flagship.
 | `system`, `developer` | `role: 'system'` | `role: 'system'` / `'developer'`, `input_text` | `role: 'system'` |
 | `user` | `role: 'user'` | `role: 'user'`, `input_text` | `role: 'user'` |
 | `assistant` text | `content` string | `output_text` item | `content` string |
-| `assistant` tool call | `tool_calls[]` | `function_call` item | dropped: the route cannot replay one |
+| `assistant` tool call | `tool_calls[]` | `function_call` item | assistant text with `toolCalling`, otherwise dropped |
 | `tool` result | `role: 'tool'`, `tool_call_id` | `function_call_output` | folded into a `user` message |
 
 Blocks with type `reasoning`, `tool-addition` and `tool-removal` carry no wire meaning and
@@ -554,11 +552,10 @@ Gemini additionally needs two normalizations that its own API enforces:
 
 ### `lib/wire/gemini.js`
 
-`buildGeminiBody({ model, options, maxTokens, route })` emits `{ model, messages }` and
-nothing else, because the published schema has no place for `stream`, `max_tokens`,
-`temperature` or `reasoning_effort`, and this gateway refuses what it does not model rather
-than ignoring it. `route.urlContext` adds the service's one tool as
-`tools: [{ url_context: {} }]`.
+`buildGeminiBody({ model, options, maxTokens, route })` sends `model` and `messages` by default.
+With `toolCalling: true`, it requests streaming with usage, forwards valid token limits and
+temperature, and sets `tool_choice` to `auto` when function tools are available.
+The route adds `url_context` only when requested and no function tools are sent.
 
 `parseGeminiStream(body, { contentType })` reads a JSON body, an SSE stream, a batched array
 or a mislabelled body, and emits the shared event vocabulary. `eventsOf(value, state)` is
@@ -1004,7 +1001,7 @@ thing the reader can do.
 | Field | Value | Why it matters |
 |---|---|---|
 | `name` | `dsh-hku-llm` | package name; also the `name` in `cordis.patch.yml` |
-| `version` | `1.7.0` | must match `BUILD` in `client.js`; `test/plugin.test.js` enforces it |
+| `version` | `1.8.0` | must match `BUILD` in `client.js`; `test/plugin.test.js` enforces it |
 | `private` | absent | the package is published; a stray `true` blocks `npm publish` |
 | `type` | `module` | everything is ESM |
 | `license`, `author`, `homepage`, `repository`, `bugs` | MIT, contributors, the GitHub URL | what the npm listing links to; relative README images resolve against `repository` |
@@ -1116,7 +1113,7 @@ gateway's body and status. That covers 401, 404, 429, 5xx, the oversize 400 and 
 | Page says the plugin is not active | namespace/id mismatch, or plugin not installed | `export const name` must be `hku-llm` |
 | Adapter never registers | `enabled: false`, or every route was dropped | a route needs a non-empty `baseURL` |
 | `UNKNOWN_MODEL` for a valid id | model toggled off | re-enable it, or check `modelOf` |
-| `400 … Only the url_context tool` on `hku-gemini` | a body carried `tools` | the Gemini route projects no function definitions; check `api: gemini-completions` |
+| `500` on Gemini tool history | structured tool messages reached the gateway | check that `toGeminiMessages` converts calls and results to text |
 | `CONTENT_FILTERED` on `hku-gemini` | the service refused the prompt | rephrase it, or switch to another route |
 | `smoke` exits 2 | `HKU_TEST_KEY` unset | export a Developer Portal key |
 | Stub drift after a Host update | `dev/host-stubs` models an old seam | update the stubs and the suites together |
@@ -1129,12 +1126,8 @@ gateway's body and status. That covers 401, 404, 429, 5xx, the oversize 400 and 
   placeholders. That includes Qwen3 VL, whose Bedrock deployment accepts images but receives
   none through this adapter. Projecting images would need a `convert.js` branch and a model
   capability flag.
-- **No function calling on `hku-gemini`.** The gateway refuses every `tools` entry except
-  its own `url_context`, so an agent session on that route cannot call tools. Opt in to
-  `urlContext` on the route when you want Gemini to fetch URLs itself.
-- **No token streaming on `hku-gemini`.** The operation is documented as a single
-  response, so the answer arrives in one chunk after the whole completion. The parser would
-  accept an SSE reply if the gateway ever sent one.
+- **Gemini tool history is lossy.** With `toolCalling: true`, the adapter replays calls
+  and results as text. Use another route for parallel calls or reliable call ID matching.
 - **No stop sequences on `hku-qwen`.** The AWS Bedrock façade answers `500 Internal server
   error` when a body carries `stop`, so the adapter drops the field instead of failing the
   turn. A model stops on its own, hits the output cap, or is steered by the prompt.

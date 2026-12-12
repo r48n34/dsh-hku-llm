@@ -401,3 +401,119 @@ describe('adapter dispatch', () => {
     expect(chunks.at(-1).reason).toEqual({ kind: 'stop' })
   })
 })
+
+// --- toolCalling opt-in -----------------------------------------------------
+// The endpoint answers a function-tool turn and streams, but answers 500 to any
+// structured tool history. The opt-in therefore projects the harness tools and
+// flattens what cannot be replayed.
+
+const toolRoute = { ...route, toolCalling: true }
+const toolBody = buildGeminiBody({ ...request, route: toolRoute })
+
+// A streamed OpenAI tool call, split across two chunks the way the gateway sends it.
+const toolChunk = (toolCalls, finishReason) =>
+  'data: ' + JSON.stringify({ choices: [{ delta: { tool_calls: toolCalls }, finish_reason: finishReason }] })
+const openaiToolCall = await eventsOf(
+  [
+    toolChunk([{ index: 0, id: 'call_1', function: { name: 'get_weather', arguments: '{"city":' } }], null),
+    '',
+    toolChunk([{ index: 0, function: { arguments: '"HK"}' } }], 'tool_calls'),
+    '',
+    'data: [DONE]',
+    '',
+    '',
+  ].join('\n'),
+  'text/event-stream',
+)
+
+// A Vertex reply that carries the call as a part instead.
+const vertexToolCall = await eventsOf(
+  JSON.stringify({
+    candidates: [
+      { content: { parts: [{ functionCall: { name: 'get_weather', args: { city: 'HK' } } }] }, finishReason: 'STOP' },
+    ],
+  }),
+)
+
+describe('the toolCalling opt-in', () => {
+  it('asks for a streamed reply', () => {
+    expect(toolBody.stream).toBe(true)
+  })
+
+  it('asks for usage on the stream', () => {
+    expect(toolBody.stream_options).toEqual({ include_usage: true })
+  })
+
+  it('sends the request output cap as max_tokens', () => {
+    expect(toolBody.max_tokens).toBe(4096)
+  })
+
+  it('projects the harness tool set in Chat Completions form', () => {
+    expect(toolBody.tools).toEqual([
+      {
+        type: 'function',
+        function: {
+          name: 'get_weather',
+          description: 'Weather',
+          parameters: { type: 'object', properties: { city: { type: 'string' } } },
+        },
+      },
+    ])
+  })
+
+  it('lets the model choose a tool', () => {
+    expect(toolBody.tool_choice).toBe('auto')
+  })
+
+  it('renders a replayed call as assistant text instead of a tool_calls field', () => {
+    const assistant = toolBody.messages.find(message => message.role === 'assistant')
+    expect(assistant.content).toContain('Called get_weather({"city":"HK"})')
+    expect(JSON.stringify(toolBody)).not.toContain('"tool_calls"')
+  })
+
+  it('still folds the tool result into user text', () => {
+    const folded = toolBody.messages.find(message => message.role === 'user' && /Tool result/.test(message.content))
+    expect(folded.content).toMatch(/31C/)
+  })
+
+  it('keeps every message content a plain string', () => {
+    for (const message of toolBody.messages) expect(typeof message.content).toBe('string')
+  })
+
+  it('prefers the harness tool set over url_context', () => {
+    const both = buildGeminiBody({ ...request, route: { ...toolRoute, urlContext: true } })
+    expect(both.tools[0].type).toBe('function')
+  })
+
+  it('turns a streamed OpenAI tool call into tool chunks', () => {
+    expect(openaiToolCall.filter(event => event.kind === 'tool-start')).toEqual([
+      { kind: 'tool-start', key: '0', id: 'call_1', name: 'get_weather' },
+    ])
+  })
+
+  it('joins the streamed arguments of that call', () => {
+    const argumentsText = openaiToolCall
+      .filter(event => event.kind === 'tool-delta')
+      .map(event => event.text)
+      .join('')
+    expect(argumentsText).toBe('{"city":"HK"}')
+  })
+
+  it('closes the call and reports a tool-calls finish', () => {
+    expect(openaiToolCall).toContainEqual({ kind: 'tool-end', key: '0' })
+    expect(openaiToolCall.find(event => event.kind === 'finish')?.reason).toEqual({ kind: 'tool-calls' })
+  })
+
+  it('reads a Vertex functionCall part', () => {
+    expect(vertexToolCall).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'tool-start', name: 'get_weather' }),
+        expect.objectContaining({ kind: 'tool-delta', text: '{"city":"HK"}' }),
+      ]),
+    )
+  })
+
+  it('still finishes a tool-calls stream as tool-calls', () => {
+    expect(vertexToolCall.find(event => event.kind === 'finish')?.reason).toEqual({ kind: 'tool-calls' })
+  })
+})

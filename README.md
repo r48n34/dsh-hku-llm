@@ -310,7 +310,8 @@ edit it:
         displayName: HKU Gemini (Chat Completions)
         api: gemini-completions
         baseURL: https://api.hku.hk/vertexai-gemini
-        urlContext: false                # true adds the service's only tool
+        urlContext: false                # true adds the service's own retrieval tool
+        toolCalling: false               # true projects the harness tools, streams, and flattens tool history
         models:
           - id: gemini-2.5-flash
             contextWindow: 1048576
@@ -338,10 +339,17 @@ once after an upgrade so the new route reaches both the Host and the browser hal
 `off` (or an absent level) sends nothing. `enabled: false` withdraws every route while
 leaving the plugin mounted.
 
-`urlContext` is the one knob the Gemini route adds. Setting it to `true` sends
+`urlContext` is one of two knobs the Gemini route adds. Setting it to `true` sends
 `tools: [{ url_context: {} }]`, which lets Gemini fetch the URLs a prompt mentions. Leave it
 off unless you want that: the gateway refuses any other `tools` value, including an empty
-array, and this route never sends the harness tool set.
+array, and the route never sends the harness tool set beside it.
+
+`toolCalling` is the other. Setting it to `true` sends the harness tool set in Chat
+Completions form, asks the operation for an event stream, and sends `max_tokens` and
+`temperature`. Because the endpoint answers `500` to structured tool history, the route then
+renders a replayed tool call as assistant text and a tool result as user text — the loop
+works, but `call_id` correlation and parallel calls are lost, so prefer `hku-chat`,
+`hku-responses` or `hku-qwen` for agent work.
 
 Adding a vendor route is a config edit: point `baseURL` at any OpenAI-compatible prefix
 and list its models. The adapter appends `/responses`, `/chat/completions` or — for
@@ -530,12 +538,17 @@ costs far more than a two-word test.
   implemented, and that includes Gemini's image deployments and the vision-capable
   `qwen3-vl-235b-a22b`; a model edited to accept `image` input bypasses that substitution and
   fails with `UNSUPPORTED_CONTENT`.
-- **No function calling on the Gemini route.** Its Chat Completions operation refuses every
-  `tools` entry but `url_context`, so an agent turn on `hku-gemini` cannot call tools. Use
-  `hku-chat`, `hku-responses` or `hku-qwen` for work that needs them; `urlContext: true` is
-  the one exception, letting Gemini fetch URLs itself.
-- **Gemini answers in one piece.** That operation is documented as a single response, so
-  text arrives when the completion finishes rather than token by token.
+- **Function calling on the Gemini route is opt-in.** The endpoint answers a function-tool
+  turn, but it answers `500` to any structured tool history — a `role: "tool"` or
+  `role: "function"` message, or an assistant message carrying `tool_calls`. Set
+  `toolCalling: true` on the route to project the harness tool set and flatten that history
+  instead: calls are rendered as assistant text and results as user text, which the endpoint
+  accepts. The loop is lossy — `call_id` correlation and parallel calls degrade — so
+  `hku-chat`, `hku-responses` and `hku-qwen` remain the better agent routes. `urlContext:
+  true` is a separate, gateway-owned tool and is never sent beside the harness tool set.
+- **Gemini streams only when `toolCalling` is on.** By default the route asks for one JSON
+  document, so text arrives when the completion finishes; with `toolCalling: true` it asks
+  for an event stream and text arrives token by token.
 - **No stop sequences on the Qwen route.** The Bedrock façade answers `500 Internal server
   error` when a body carries `stop`, so the adapter drops the field. The model stops on its
   own, hits the output cap, or follows the prompt.
@@ -582,9 +595,10 @@ label and capacities so the picker and the context meter show something meaningf
 **Which route should I choose?**
 `hku-chat` for DeepSeek and Kimi models, and as the stable default. `hku-responses` for the
 GPT and o-series catalogue, when that upstream is healthy. `hku-gemini` for the Gemini
-deployments: long context, but no tool calls. `hku-qwen` for the Qwen deployments, including
-the Coder models for code work. Tool calls and token streaming work on `hku-chat`,
-`hku-responses` and `hku-qwen`; only `hku-gemini` refuses them.
+deployments: long context, and tool calls only when the route sets `toolCalling: true`.
+`hku-qwen` for the Qwen deployments, including the Coder models for code work. Tool calls
+and token streaming work on `hku-chat`, `hku-responses` and `hku-qwen`, and on `hku-gemini`
+once tool calling is opted in.
 
 **Can I send images?**
 Not yet. Models are declared text-only, so attachments are replaced with placeholders
